@@ -24,7 +24,7 @@
       parts: o.parts.map(p => ({ from: p.from, to: p.to, totalMs: p.totalMs || null, remainingMs: p.totalMs || null, elapsedMs: 0 })),
       part: 0, stage: 'run', breakRemainingMs: null, paused: false, idx: 0, done: false, autoSubmitted: false,
       hideTimer: !!o.hideTimer, fullscreen: !!o.fullscreen, config: o.config || {},
-      items: o.questions.map(q => ({ qid: q.id, q: snapshot(q), ans: null, first: null, changes: 0, conf: null, timeMs: 0, flagged: false, at: null, checked: false }))
+      items: o.questions.map(q => ({ qid: q.id, q: snapshot(q), ans: null, first: null, changes: 0, conf: null, timeMs: 0, flagged: false, at: null, checked: false, struck: [] }))
     };
     await App.saveSession(s);
     App.go('session');
@@ -75,6 +75,16 @@
     if (it.ans === L) return false;
     if (!it.first) it.first = L; else it.changes++;
     it.ans = L; it.at = Date.now();
+    if (it.struck && it.struck.includes(L)) it.struck = it.struck.filter(x => x !== L);
+    return true;
+  }
+
+  /** Strike out an option, or bring it back. Choosing a struck option also brings it back (setAnswer). */
+  function toggleStrike(s, i, L) {
+    const it = s.items[i]; if (!it || !L3.includes(L)) return false;
+    const set = new Set(it.struck || []);
+    if (set.has(L)) set.delete(L); else set.add(L);
+    it.struck = L3.filter(x => set.has(x));
     return true;
   }
 
@@ -92,7 +102,7 @@
     const att = {
       id: s.id, kind: s.kind, title: s.title, created: s.created, finished: Date.now(), timed: s.timed,
       timeLimitMs: s.timed ? sum('totalMs') : null, timeUsedMs: Math.round(sum('elapsedMs')), autoSubmitted: s.autoSubmitted, config: s.config,
-      items: s.items.map(it => ({ qid: it.qid, q: it.q, ans: it.ans, first: it.first, changes: it.changes, conf: it.conf, timeMs: Math.round(it.timeMs), flagged: it.flagged, at: it.at }))
+      items: s.items.map(it => Object.assign({ qid: it.qid, q: it.q, ans: it.ans, first: it.first, changes: it.changes, conf: it.conf, timeMs: Math.round(it.timeMs), flagged: it.flagged, at: it.at }, it.why && it.ans !== it.q.ans ? { why: it.why } : {}))
     };
     await App.recordAttempt(att);
     await App.clearSession();
@@ -107,7 +117,8 @@
     let lastMark = clock(), lastSave = Date.now();
     const clk = makeClock(s, { onTick: tick, onWarn: warnbar, onExpire: expire });
     const done = it => each ? it.checked : !!it.ans;
-    const optsFor = i => ({ idx: i, n: i + 1, reveal: each && s.items[i].checked, lock: false, confMode: each ? 'check' : 'tag', tools: true });
+    const optsFor = i => ({ idx: i, n: i + 1, reveal: each && s.items[i].checked, lock: false, confMode: each ? 'check' : 'tag', tools: true, tag: true, strike: true });
+    const canStrike = i => !!s.items[i] && !(each && s.items[i].checked);
 
     function clockText() {
       if (s.timed && p.totalMs) return util.fmtClock(p.remainingMs);
@@ -124,7 +135,7 @@
         <div class="acts"><button class="btn sm" data-pause>${s.paused ? 'Resume' : 'Pause'}</button><button class="btn sm ghost" data-copy>Copy booklet</button><button class="btn sm ghost" data-leave>Save and leave</button><button class="btn sm solid" data-finish>Finish</button></div></div>
         ${s.paused ? `<div class="breakbox"><span class="lbl">Paused</span><h2>The clock is stopped</h2><p class="mute">Questions are hidden while paused. Your answers are saved.</p><button class="go" data-pause>Resume</button></div>`
         : `<div id="paper">${s.items.map((it, i) => R.qCard(it, optsFor(i))).join('')}</div>
-        <div class="acts foot"><button class="go" data-finish>${each ? 'Finish' : 'Submit and see answers'}</button><span class="small mute">Keys: A/B/C answer the next question, 1/2/3 mark how sure you are.</span></div>`}`;
+        <div class="acts foot"><button class="go" data-finish>${each ? 'Finish' : 'Submit and see answers'}</button><span class="small mute">Keys: A/B/C answer the next question, Shift+A/B/C strikes an option out, 1/2/3 mark how sure you are.</span></div>`}`;
     }
     function rerender(i) {
       const el = view.querySelector('#q' + i); if (el) el.outerHTML = R.qCard(s.items[i], optsFor(i));
@@ -168,8 +179,20 @@
     view.addEventListener('change', e => {
       const r = e.target.closest('input[type=radio][data-i]'); if (r) answer(Number(r.dataset.i), r.value);
     });
+    function strike(i, L) { if (!canStrike(i) || !toggleStrike(s, i, L)) return; rerender(i); App.saveSession(s); }
+    function tagWhy(i, why) {
+      const it = s.items[i]; if (!it || !it.checked || it.ans === it.q.ans) return;
+      if (it.why === why) delete it.why; else it.why = why;
+      rerender(i); App.saveSession(s);
+    }
+    view.addEventListener('contextmenu', e => {
+      const lab = e.target.closest('label.opt[data-opt]'); if (!lab) return;
+      e.preventDefault(); strike(Number(lab.dataset.i), lab.dataset.opt);
+    });
     view.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.strike) { e.preventDefault(); return strike(Number(b.dataset.i), b.dataset.strike); }
+      if (b.dataset.why) return tagWhy(Number(b.dataset.i), b.dataset.why);
       if (b.dataset.conf) return check(Number(b.dataset.i), b.dataset.conf);
       if (b.dataset.check != null) return check(Number(b.dataset.check), null);
       if (b.hasAttribute('data-pause')) return pause(!s.paused);
@@ -184,7 +207,9 @@
       const k = e.key.toUpperCase();
       if (L3.includes(k)) {
         const i = s.items.findIndex(it => !done(it) && !(each && it.ans)); if (i < 0) return;
-        e.preventDefault(); answer(i, k); const el = view.querySelector('#q' + i); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        e.preventDefault();
+        if (e.shiftKey) strike(i, k); else answer(i, k);
+        const el = view.querySelector('#q' + i); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
       } else if (['1', '2', '3'].includes(e.key)) {
         const it = s.items[s.idx]; if (!it || !it.ans || (each && it.checked)) return;
         e.preventDefault(); check(s.idx, ['sure', 'unsure', 'guess'][Number(e.key) - 1]);
@@ -230,12 +255,12 @@
       const sub = `Question ${k + 1} of ${total}${s.parts.length > 1 ? ` · Session ${s.part + 1} of ${s.parts.length}` : ''}`;
       const answered = inPart().filter(x => x.ans).length;
       view.innerHTML = `<div class="exam-wrap">${bar(sub)}
-        <div class="xbody"><div class="xq">${R.qCard(it, { idx: i, n: k + 1, reveal: false, lock: false, confMode: 'tag' })}
+        <div class="xbody"><div class="xq">${R.qCard(it, { idx: i, n: k + 1, reveal: false, lock: false, confMode: 'tag', strike: true })}
           <div class="acts"><button type="button" class="btn sm ${it.flagged ? 'warn solid' : 'warn'}" data-flag aria-pressed="${it.flagged}">${it.flagged ? 'Flagged for review' : 'Flag for review'}</button></div></div>
           <aside class="xnav"><h3>Navigator</h3><p class="small mute">${answered} of ${total} answered</p>${grid()}
             <div class="acts foot"><button type="button" class="btn solid" data-review>Review and end${s.parts.length > 1 ? ' session' : ''}</button></div></aside></div>
         <div class="xfoot"><button type="button" class="btn" data-prev ${k === 0 ? 'disabled' : ''}>← Previous</button>
-          <span class="hint"><kbd>A</kbd><kbd>B</kbd><kbd>C</kbd> answer · <kbd>F</kbd> flag · <kbd>←</kbd><kbd>→</kbd> move · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> how sure</span>
+          <span class="hint"><kbd>A</kbd><kbd>B</kbd><kbd>C</kbd> answer · <kbd>Shift</kbd>+letter strike out · <kbd>F</kbd> flag · <kbd>←</kbd><kbd>→</kbd> move · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> how sure</span>
           <button type="button" class="btn solid" data-next>${k === total - 1 ? 'Review →' : 'Next →'}</button></div></div>`;
     }
     function renderReview() {
@@ -293,6 +318,7 @@
     function answer(L) { if (setAnswer(s, s.idx, L)) { App.saveSession(s); render(); } }
     function conf(c) { const it = s.items[s.idx]; if (!it.ans) return; it.conf = it.conf === c ? null : c; App.saveSession(s); render(); }
     function flag() { const it = s.items[s.idx]; it.flagged = !it.flagged; App.saveSession(s); render(); }
+    function strike(L) { if (s.stage === 'run' && toggleStrike(s, s.idx, L)) { App.saveSession(s); render(); } }
     function toReview() { leave(); s.stage = 'review'; App.saveSession(s); render(); }
 
     // start or resume
@@ -300,8 +326,10 @@
     else { if (s.stage === 'run') enter(s.idx || part().from); render(); clk.start(); }
 
     view.addEventListener('change', e => { const r = e.target.closest('input[type=radio][data-i]'); if (r && s.stage === 'run') answer(r.value); });
+    view.addEventListener('contextmenu', e => { const lab = e.target.closest('label.opt[data-opt]'); if (!lab) return; e.preventDefault(); strike(lab.dataset.opt); });
     view.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.strike) { e.preventDefault(); return strike(b.dataset.strike); }
       if (b.dataset.jump) return go(Number(b.dataset.jump));
       if (b.dataset.conf) return conf(b.dataset.conf);
       if (b.hasAttribute('data-flag')) return flag();
@@ -322,7 +350,7 @@
       if (e.key === 'Escape') { e.preventDefault(); return; }
       if (s.stage !== 'run') return;
       const k = e.key.toUpperCase();
-      if (L3.includes(k)) { e.preventDefault(); answer(k); }
+      if (L3.includes(k)) { e.preventDefault(); if (e.shiftKey) strike(k); else answer(k); }
       else if (k === 'F') { e.preventDefault(); flag(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); if (s.idx > part().from) go(s.idx - 1); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); if (s.idx < part().to - 1) go(s.idx + 1); else toReview(); }

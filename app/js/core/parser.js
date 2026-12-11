@@ -205,5 +205,19 @@
     return { valid, duplicates, errors, unknown: [...unknownMap.values()], ignored: ex.ignored, found: ex.records.length };
   }
 
-  return { parseImport, extract, resolveModule, normalise, braceDepth };
+  /** A shareable question pack: JSON Lines with the question fields only. Notes, flags and progress stay private. */
+  const PACK_FIELDS = ['id', 'topic', 'module', 'los', 'diff', 'q', 'A', 'B', 'C', 'ans', 'why', 'wrong', 'keys', 'source'];
+  function packText(questions) {
+    return (questions || []).map(q => {
+      const o = {};
+      for (const k of PACK_FIELDS) {
+        const v = q[k];
+        if (v == null || v === '' || (k === 'wrong' && (typeof v !== 'object' || !Object.keys(v).length))) continue;
+        o[k] = v;
+      }
+      return JSON.stringify(o);
+    }).join('\n') + '\n';
+  }
+
+  return { parseImport, extract, resolveModule, normalise, braceDepth, packText, PACK_FIELDS };
 });

@@ -3,7 +3,7 @@
   'use strict';
   const { util, config, assemble, srs, scoring } = window.CFA;
   const App = window.App, esc = util.esc;
-  const KIND = { drill: 'Drill', review: 'Mistake review', quant: 'Quant mock', long: 'Long Quant mock', full: 'Full mock', retake: 'Retake' };
+  const KIND = { drill: 'Drill', review: 'Mistake review', mistakes: 'Mistake drill', quant: 'Quant mock', long: 'Long Quant mock', full: 'Full mock', retake: 'Retake' };
   App.KIND = KIND;
 
   const seg = (name, opts, cur) => `<div class="seg" role="radiogroup">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${esc(v)}" ${String(v) === String(cur) ? 'checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div>`;
@@ -223,7 +223,7 @@
         ${chk('hide', '1', 'Start with the timer hidden', s.timer.hideMockTimer)}
         ${chk('fs', '1', 'Full screen while the mock runs', true)}
         ${chk('brk', '1', 'Break screen between full-mock sessions', true)}</div>
-        <p class="note">Keys: A/B/C answer, F flag, ← → move, 1/2/3 confidence. F11 toggles full screen; Esc does not end a mock.</p></section>
+        <p class="note">Keys: A/B/C answer, Shift+A/B/C strike an option out (or right-click it), F flag, ← → move, 1/2/3 confidence. F11 toggles full screen; Esc does not end a mock.</p></section>
       <div class="cols">
         <section class="sheet"><h3>Saved mock setups</h3>${savedList(['quant', 'long', 'full'])}</section>
         <section class="sheet"><h3>Recent results</h3>${rows ? `<ul class="weak">${rows}</ul>` : '<p class="small mute">No finished attempts yet.</p>'}</section>

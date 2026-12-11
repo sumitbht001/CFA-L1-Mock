@@ -49,14 +49,31 @@
   App.recordAttempt = async function (att) {
     const today = util.dayKey(), mode = att.kind === 'review' ? 'review' : att.kind, changed = [];
     for (const it of att.items) {
-      if (!it.ans) continue;
-      const s = srs.applyAnswer(App.data.stats.get(it.qid), { id: it.qid, correct: it.ans === it.q.ans, conf: it.conf, mode, today, now: it.at || Date.now() });
+      if (!it.ans && !it.why) continue;
+      let s = App.data.stats.get(it.qid);
+      if (it.ans) s = srs.applyAnswer(s, { id: it.qid, correct: it.ans === it.q.ans, conf: it.conf, mode, today, now: it.at || Date.now() });
+      if (it.why) s = srs.applyWhy(s, it.qid, null, it.why);
       App.data.stats.set(it.qid, s); changed.push(s);
     }
     if (changed.length) await db.putMany('qstats', changed);
     await db.put('attempts', att);
     App.data.attempts = [att, ...App.data.attempts.filter(a => a.id !== att.id)];
     App.refreshBadges();
+  };
+  /**
+   * Tag (or untag) why a miss in a finished attempt happened. Pressing the current tag again clears it.
+   * Updates the attempt and the question's tag counts. Returns the new tag, or null.
+   */
+  App.tagMiss = async function (attemptId, idx, why) {
+    const att = App.data.attempts.find(a => a.id === attemptId), it = att && att.items[idx];
+    if (!it || it.ans === it.q.ans) return null;
+    const from = it.why || null, to = why && why !== from ? why : null;
+    if (to) it.why = to; else delete it.why;
+    const st = srs.applyWhy(App.data.stats.get(it.qid), it.qid, from, to);
+    App.data.stats.set(it.qid, st);
+    await db.put('attempts', att);
+    await db.put('qstats', st);
+    return to;
   };
   App.saveSession = async function (s) { App.data.session = s; await db.setKV('session', s); };
   App.clearSession = async function () { App.data.session = null; await db.delKV('session'); App.setMockRunning(false); };

@@ -1,7 +1,7 @@
 /* Question bank browser: filter by chapter, module, difficulty, status and text; edit or delete; remove the samples. */
 (function () {
   'use strict';
-  const { util, config, samples } = window.CFA;
+  const { util, config, samples, parser } = window.CFA;
   const App = window.App, esc = util.esc, L3 = ['A', 'B', 'C'];
   const STATUS = { unseen: 'Unseen', right: 'Last right', wrong: 'Last wrong', guessed: 'Guessed', flagged: 'Flagged', reported: 'Reported' };
   const PAGE = 150;
@@ -22,7 +22,7 @@
           <label>Search<input type="search" name="text" value="${esc(filt.text)}" placeholder="Words in the stem, choices or explanation"></label>
           <button type="button" class="btn sm ghost" data-reset>Clear filters</button>
         </form>
-        <p class="small mute" id="bcount"></p>
+        <div class="row"><p class="small mute" id="bcount"></p><button type="button" class="btn sm" data-share title="Saves the matching questions as a file a friend can open from Import. Your notes and progress stay here.">Share these questions…</button></div>
         <ul class="qlist" id="bl"></ul>
         <div class="acts"><button class="btn ghost" data-more hidden>Show more</button></div>
       </section>`;
@@ -57,6 +57,15 @@
     view.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.go) App.go(b.dataset.go);
+      if (b.hasAttribute('data-share')) {
+        const m = matches(); if (!m.length) return App.toast('No questions match these filters.', true);
+        const text = parser.packText(m), name = `cfa-l1-mock-questions-${m.length}-${util.dayKey()}.jsonl`;
+        if (!App.api) return App.copy(text, `${m.length} questions copied as JSON Lines`);
+        const r = await App.api.saveTextFile(text, name);
+        if (r && r.ok) App.toast(`Saved ${m.length} question${m.length === 1 ? '' : 's'}. Send the file to a friend: they open it from Import → Open a file.`);
+        else if (r && r.error) App.toast(r.error, true);
+        return;
+      }
       if (b.hasAttribute('data-reset')) { filt = { chapter: '', module: '', diff: '', status: '', text: '' }; App.go('bank'); }
       if (b.hasAttribute('data-more')) { shown += PAGE; draw(); }
       if (b.dataset.edit) { if (await editQuestion(App.qById(b.dataset.edit))) draw(); }

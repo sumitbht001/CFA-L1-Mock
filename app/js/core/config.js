@@ -49,6 +49,14 @@
   const PRACTICE_TARGET = 70;
   const LEITNER_DAYS = [1, 3, 7, 14];
   const DIFFS = { warm: 'Warm-up', exam: 'Exam level', hard: 'Hard' };
+  // Why a question was missed, for the mistake log. Codes are stored; labels and hints can change freely.
+  const WHY = [
+    { code: 'concept', label: 'Concept', hint: 'Did not know or misunderstood the idea' },
+    { code: 'calc', label: 'Calc', hint: 'Right method, slipped on the numbers or keystrokes' },
+    { code: 'misread', label: 'Misread', hint: 'Misread the question or an option' },
+    { code: 'rushed', label: 'Rushed', hint: 'Hurried, or ran short of time' },
+    { code: 'careless', label: 'Careless', hint: 'Knew it and still picked the wrong one' }
+  ];
 
   const DEFAULT_SETTINGS = {
     examDate: '2027-05-15',
@@ -114,5 +122,5 @@
     return out;
   }
 
-  return { TOPICS, TREE, WEIGHTS_VERIFIED, PACE_SEC, EXAM_QUESTIONS, MOCKS, PRACTICE_TARGET, LEITNER_DAYS, DIFFS, DEFAULT_SETTINGS, withDefaults, chapters, modules, moduleIndex, chapterOf, studiedSet, topicShares };
+  return { TOPICS, TREE, WEIGHTS_VERIFIED, PACE_SEC, EXAM_QUESTIONS, MOCKS, PRACTICE_TARGET, LEITNER_DAYS, DIFFS, WHY, DEFAULT_SETTINGS, withDefaults, chapters, modules, moduleIndex, chapterOf, studiedSet, topicShares };
 });

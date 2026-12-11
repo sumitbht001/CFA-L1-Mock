@@ -94,5 +94,44 @@
     return [...modStats.values()].filter(r => studied.has(r.code) && r.answers >= (minAnswers || 3)).sort((a, b) => a.acc - b.acc || b.answers - a.answers).slice(0, k || 5);
   }
 
-  return { scoreAttempt, readiness, perDay, streak, chapterTrend, moduleStats, weakest, chapterFor, moduleName };
+  /**
+   * Mistake mix: how the misses (wrong or blank) in finished attempts are tagged.
+   * days: only attempts finished in the last `days` days, counting today (0 or omitted: all time).
+   */
+  function mistakeMix(attempts, days, today) {
+    today = today || util.dayKey();
+    const start = days ? util.addDays(today, -days + 1) : null;
+    const counts = Object.fromEntries(config.WHY.map(w => [w.code, 0]));
+    let total = 0, untagged = 0;
+    for (const a of attempts || []) {
+      if (!a.finished || (start && util.dayKey(a.finished) < start)) continue;
+      for (const it of a.items || []) {
+        if (it.ans === it.q.ans) continue;
+        total++;
+        if (it.why && Object.prototype.hasOwnProperty.call(counts, it.why)) counts[it.why]++; else untagged++;
+      }
+    }
+    return { counts, total, untagged, tagged: total - untagged };
+  }
+
+  /**
+   * Mistake log: one row per question ever missed, newest miss first. Each row points at its latest miss
+   * (attemptId, idx) so it can be tagged there, counts all misses and their tags, and says whether a later
+   * answer was right (fixed).
+   */
+  function missLog(attempts, stats) {
+    const st = stats instanceof Map ? stats : new Map((stats || []).map(s => [s.id, s])), rows = new Map();
+    const list = (attempts || []).filter(a => a.finished).sort((a, b) => b.created - a.created);
+    for (const a of list) (a.items || []).forEach((it, idx) => {
+      if (it.ans === it.q.ans) return;
+      let r = rows.get(it.qid);
+      if (!r) { r = { qid: it.qid, q: it.q, attemptId: a.id, idx, at: it.at || a.finished, ans: it.ans || null, why: it.why || null, misses: 0, tags: {} }; rows.set(it.qid, r); }
+      r.misses++;
+      if (it.why) r.tags[it.why] = (r.tags[it.why] || 0) + 1;
+    });
+    for (const r of rows.values()) { const s = st.get(r.qid); r.fixed = !!(s && s.last === 'right' && (s.lastSeen || 0) > r.at); }
+    return [...rows.values()].sort((a, b) => b.at - a.at);
+  }
+
+  return { scoreAttempt, readiness, perDay, streak, chapterTrend, moduleStats, weakest, chapterFor, moduleName, mistakeMix, missLog };
 });

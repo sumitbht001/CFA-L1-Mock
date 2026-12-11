@@ -6,8 +6,10 @@ It never goes online. Fonts are bundled, pages are served from inside the app wi
 
 ## Install
 
-- **Installer:** run `CFA-L1-Mock-Setup-1.0.0.exe`. It adds Start menu and desktop shortcuts, and you can pick the install folder.
-- **Portable:** run `CFA-L1-Mock-Portable-1.0.0.exe` from anywhere. Nothing is installed.
+Download the newest exes from this repository's **Releases** page (on GitHub: **Releases** in the right-hand column, then **Assets**).
+
+- **Installer:** run `CFA-L1-Mock-Setup-x.y.z.exe`. It adds Start menu and desktop shortcuts, and you can pick the install folder. Running a newer installer over an older version upgrades it in place.
+- **Portable:** run `CFA-L1-Mock-Portable-x.y.z.exe` from anywhere. Nothing is installed.
 
 The exes are not code-signed, so Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**.
 
@@ -20,9 +22,31 @@ The exes are not code-signed, so Windows SmartScreen may say "Windows protected 
 
 Uninstalling or reinstalling does not delete either folder. The installed and portable versions share the same data.
 
+## Exam tools and mistakes (1.1)
+
+- **Strike out an option** in drills and mocks: right-click it, click its small ✕, or press Shift+A/B/C. Strikes survive moving between questions, closing and resuming.
+- **Tag each miss** with why it happened: Concept, Calc, Misread, Rushed or Careless. Tag in a drill after the answer is shown, or on the results page.
+- **Mistakes tab:** every missed question, filterable by reason, chapter and whether it is fixed yet, with **Drill these mistakes**. A miss counts as fixed once you get that question right later.
+- **Dashboard:** "Why I miss, last 4 weeks" shows the mix of reasons.
+
+## Sharing questions
+
+- **Bank → Share these questions…** saves the questions in the current filter as a `.jsonl` file. It holds questions only: no answers you gave, notes, flags or progress.
+- **Import → Open a file…** loads such a file into the preview. Questions already in the bank are marked as duplicates and skipped.
+
+## Releasing a new version (GitHub)
+
+1. Raise `"version"` in `package.json` and `package-lock.json` (for example `1.1.0` to `1.1.1`).
+2. Write `RELEASE_NOTES.md`: it becomes the text of the release page.
+3. Commit, then tag and push: `git tag v1.1.1` and `git push origin main --tags`.
+
+The **Release** workflow then runs on Windows: unit tests, a check that the tag matches the version, the build, and the click-through test against the built app. If all pass, it publishes both exes to a new release. Its screenshots are attached to the workflow run. **Actions → Release → Run workflow** builds the exes without publishing them.
+
+The **CI** workflow runs the unit tests on every push.
+
 ## Build it yourself (Windows)
 
-Install [Node.js](https://nodejs.org) 20 or newer (LTS). Then, in a terminal in this folder:
+Install [Node.js](https://nodejs.org) 22 or newer (LTS). Then, in a terminal in this folder:
 
 ```bat
 npm install
@@ -32,17 +56,17 @@ npm run dist
 
 The output goes to the `dist` folder:
 
-- `dist\CFA-L1-Mock-Setup-1.0.0.exe` (installer)
-- `dist\CFA-L1-Mock-Portable-1.0.0.exe` (portable)
+- `dist\CFA-L1-Mock-Setup-x.y.z.exe` (installer)
+- `dist\CFA-L1-Mock-Portable-x.y.z.exe` (portable)
 
 To try the app without building, run `npm start`.
 
 ## Rebuilding after changes, without losing data
 
 1. Edit the files: `app\` is the interface, `app\js\core\` the logic, `main\` the desktop shell.
-2. Raise `"version"` in `package.json` (for example `1.0.0` to `1.0.1`).
+2. Raise `"version"` in `package.json` (for example `1.1.0` to `1.1.1`).
 3. Run `npm test`, then `npm run dist`.
-4. Run the new `CFA-L1-Mock-Setup-1.0.1.exe`. It upgrades in place.
+4. Run the new `CFA-L1-Mock-Setup-1.1.1.exe`. It upgrades in place.
 
 Your data stays put because it lives in `%APPDATA%\CFA L1 Mock`, not in the program folder. For extra safety, use **Settings → Back up now** before upgrading. **Settings → Restore from a backup** brings any backup back.
 
@@ -60,8 +84,8 @@ Keep the `appId` (`com.cfal1mock.app`) and the product name the same. Changing e
 
 ## Tests
 
-- `npm test` runs the unit tests: import parser, mock assembly, scoring, timer, spaced repetition, backup and restore.
-- `test\e2e\clickthrough.js` drives the real app end to end. It is optional and needs `npm i -D playwright`. It uses its own data folder.
+- `npm test` runs the unit tests: import parser, mock assembly, scoring, timer, spaced repetition, backup and restore, mistake tags and question packs.
+- `test\e2e\clickthrough.js` drives the real app end to end. It is optional and needs `npm i --no-save playwright`. It uses its own data folders, and `E2E_OUT` sets where its screenshots go. Give it what to run: a built exe (`node test\e2e\clickthrough.js "dist\win-unpacked\CFA L1 Mock.exe"`), or the Electron binary followed by this folder to test the source.
 
 ## Notes
 

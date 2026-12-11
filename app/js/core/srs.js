@@ -6,7 +6,18 @@
   'use strict';
   const DAYS = config.LEITNER_DAYS;
 
-  function blank(id) { return { id, seen: 0, right: 0, wrong: 0, guessed: 0, lastSeen: 0, last: null, lastConf: null, box: null, due: null }; }
+  function blank(id) { return { id, seen: 0, right: 0, wrong: 0, guessed: 0, lastSeen: 0, last: null, lastConf: null, box: null, due: null, whyCounts: {}, lastWhy: null }; }
+
+  /** Move one mistake tag on a question's stats: `from` is the tag being replaced (or null), `to` the new one (or null to clear). */
+  function applyWhy(stat, id, from, to) {
+    const s = Object.assign(blank(id || (stat && stat.id)), stat || {});
+    const c = Object.assign({}, s.whyCounts);
+    if (from && c[from]) { c[from]--; if (!c[from]) delete c[from]; }
+    if (to) c[to] = (c[to] || 0) + 1;
+    s.whyCounts = c;
+    if (to) s.lastWhy = to; else if (s.lastWhy === from) s.lastWhy = null;
+    return s;
+  }
 
   /**
    * Record one answered question. mode 'review' moves a correct, confident answer up a box;
@@ -36,5 +47,5 @@
     for (const s of stats) if (s.box) { c[s.box] = (c[s.box] || 0) + 1; if (isDue(s, today)) c.due++; }
     return c;
   }
-  return { blank, applyAnswer, isDue, dueIds, boxCounts, DAYS };
+  return { blank, applyAnswer, applyWhy, isDue, dueIds, boxCounts, DAYS };
 });

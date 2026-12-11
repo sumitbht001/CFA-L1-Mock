@@ -14,6 +14,11 @@
     const tagged = cf.sure.right + cf.sure.wrong + cf.unsure.right + cf.unsure.wrong + cf.guess.right + cf.guess.wrong;
     const missItems = sc.misses.map(i => `<li><button type="button" data-jump="${i}" aria-label="Question ${i + 1}${att.items[i].ans ? '' : ', left blank'}">${i + 1}${att.items[i].ans ? '' : ' ·'}</button></li>`).join('');
     const showModules = sc.byModule.length > 1;
+    const cardOpts = i => ({ idx: i, n: i + 1, reveal: true, lock: true, confMode: null, tools: true, tag: true });
+    const tagNote = () => {
+      const n = sc.misses.filter(i => att.items[i].why).length;
+      return sc.misses.length ? `${n} of ${sc.misses.length} tagged. Open a miss below and say why you missed it; the <button type="button" class="linkish" data-go="mistakes">Mistake log</button> collects the patterns.` : '';
+    };
 
     view.innerHTML = `
       <div class="page-h"><h2>${esc(att.title)}</h2><p>${esc(kind)} · ${esc(new Date(att.created).toLocaleString())}${att.autoSubmitted ? ' · time ran out and it was submitted automatically' : ''}</p>
@@ -32,17 +37,25 @@
           <table class="wt"><thead><tr><th>Marked</th><th class="r">Right</th><th class="r">Wrong</th><th class="r">Accuracy</th></tr></thead><tbody>
             ${confRow('sure', 'Sure')}${confRow('unsure', 'Unsure')}${confRow('guess', 'Guess')}${confRow('none', 'Not marked')}</tbody></table>
           <p class="small">${sc.guessedRight ? `<b>${sc.guessedRight}</b> right but guessed: they go into mistake review as well, so the luck gets checked.` : tagged ? 'No lucky guesses this time.' : 'Mark Sure, Unsure or Guess with 1/2/3 to see how well your confidence matches your accuracy.'}</p>
-          <h3>Missed and blank</h3>${missItems ? `<ul class="misslist">${missItems}</ul><p class="small mute">Click a number to jump to it. A dot marks a blank.</p>` : '<p class="small">None. Every question right.</p>'}</section>
+          <h3>Missed and blank</h3>${missItems ? `<ul class="misslist">${missItems}</ul><p class="small mute">Click a number to jump to it. A dot marks a blank.</p><p class="small" id="tagnote">${tagNote()}</p>` : '<p class="small">None. Every question right.</p>'}</section>
       </div>
       ${showModules ? `<section class="sheet"><h3>By module</h3><div class="bars">${sc.byModule.map(r => R.barRow(r, r.name)).join('')}</div></section>` : ''}
-      <section class="sheet"><details id="rv" ${att.kind === 'drill' || att.kind === 'review' ? '' : 'open'}><summary>Full review with worked solutions (${sc.total})</summary>
-        <div id="paper">${att.items.map((it, i) => R.qCard(it, { idx: i, n: i + 1, reveal: true, lock: true, confMode: null, tools: true })).join('')}</div></details></section>`;
+      <section class="sheet"><details id="rv" ${['drill', 'review', 'mistakes'].includes(att.kind) && !(params && params.jump != null) ? '' : 'open'}><summary>Full review with worked solutions (${sc.total})</summary>
+        <div id="paper">${att.items.map((it, i) => R.qCard(it, cardOpts(i))).join('')}</div></details></section>`;
 
-    const rerender = i => { const el = view.querySelector('#q' + i); if (el) el.outerHTML = R.qCard(att.items[i], { idx: i, n: i + 1, reveal: true, lock: true, confMode: null, tools: true }); };
+    const rerender = i => { const el = view.querySelector('#q' + i); if (el) el.outerHTML = R.qCard(att.items[i], cardOpts(i)); };
+    const jumpTo = i => { view.querySelector('#rv').open = true; const el = view.querySelector('#q' + i); if (el) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); el.setAttribute('tabindex', '-1'); el.focus({ preventScroll: true }); } };
+    if (params && params.jump != null) requestAnimationFrame(() => jumpTo(Number(params.jump)));
     R.bindTools(view, () => att.items, rerender);
-    view.addEventListener('click', e => {
+    view.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.jump) { view.querySelector('#rv').open = true; const el = view.querySelector('#q' + b.dataset.jump); if (el) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); el.setAttribute('tabindex', '-1'); el.focus({ preventScroll: true }); } }
+      if (b.dataset.why) {
+        const i = Number(b.dataset.i);
+        await App.tagMiss(att.id, i, b.dataset.why);
+        rerender(i); const tn = view.querySelector('#tagnote'); if (tn) tn.innerHTML = tagNote();
+        return;
+      }
+      if (b.dataset.jump) jumpTo(Number(b.dataset.jump));
       if (b.dataset.go) App.go(b.dataset.go);
       if (b.hasAttribute('data-copy')) App.copy(prompt.booklet(att.title, att.items), 'Booklet copied, with answers at the end');
       if (b.hasAttribute('data-retake')) App.retakeMissed(att);

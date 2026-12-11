@@ -1,5 +1,7 @@
 // Click-through of the app: drill, import with a broken line, a Quant mock that times out, backup and restore,
 // dashboard, resume after reopening, full-mock break, module rename, single instance.
+// 1.1: logo, tagging misses (results and in a drill), the mistake log and its drill, strike-out in drills and
+// mocks (surviving moves, the review screen and a restart), question packs out and into a fresh data folder.
 // Optional; needs Playwright (npm i -D playwright). It uses its own data folder, never your real data.
 // Usage: node test/e2e/clickthrough.js "<path to CFA L1 Mock.exe or electron>" [appDir when using plain electron]
 const { _electron } = require('playwright');
@@ -12,9 +14,9 @@ const log = (...a) => console.log('•', ...a);
 const results = [];
 const check = (name, ok, detail) => { results.push({ name, ok: !!ok, detail }); console.log(ok ? 'PASS' : 'FAIL', name, detail != null ? '— ' + detail : ''); };
 
-async function launch() {
+async function launch(extraEnv) {
   const args = (APPDIR ? [APPDIR] : []).concat(['--no-sandbox']);
-  const app = await _electron.launch({ executablePath: EXE, args, env });
+  const app = await _electron.launch({ executablePath: EXE, args, env: Object.assign({}, env, extraEnv || {}) });
   const win = await app.firstWindow();
   win.errors = [];
   win.on('console', m => { if (m.type() === 'error') win.errors.push(m.text()); });
@@ -204,6 +206,99 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   const re = await win.evaluate(() => ({ old: App.data.questions.filter(q => q.module === '1.0.2').length, now: App.data.questions.filter(q => q.module === '1.0.2x').length }));
   check('tree editor: rename retags questions', re.old === 0 && re.now === 4, JSON.stringify(re));
 
+  // ---------------------------------------------------------------- 9. 1.1 features
+  check('logo shows next to the title', await win.evaluate(() => { const i = document.querySelector('.top .brand img'); return !!i && i.complete && i.naturalWidth > 0 && i.getBoundingClientRect().width >= 36; }));
+
+  // tag the newest miss on its results page
+  const tgt = await win.evaluate(() => { const r = window.CFA.scoring.missLog(App.data.attempts, App.data.stats).find(x => x.ans); return { id: r.attemptId, i: r.idx, qid: r.qid }; });
+  await win.evaluate(t => App.go('results', { id: t.id, jump: t.i }), tgt);
+  await win.waitForSelector(`#q${tgt.i} button[data-why=calc]`);
+  await win.click(`#q${tgt.i} button[data-why=calc]`);
+  await win.waitForFunction(i => document.querySelector(`#q${i} button[data-why=calc]`).getAttribute('aria-pressed') === 'true', tgt.i);
+  const tg = await win.evaluate(async t => { const a = await window.CFA.db.get('attempts', t.id), s = await window.CFA.db.get('qstats', t.qid); return { why: a.items[t.i].why, counts: s.whyCounts, note: document.querySelector('#tagnote').textContent }; }, tgt);
+  check('results: tagging a miss is saved to the attempt and the question', tg.why === 'calc' && tg.counts.calc === 1 && /1 of \d+ tagged/.test(tg.note), JSON.stringify(tg));
+  await win.locator(`#q${tgt.i}`).scrollIntoViewIfNeeded(); await shot(win, '13-results-why-tags');
+
+  // mistake log, filtered to Calc, then drill it
+  await win.click('.tabs button[data-route=mistakes]');
+  await win.waitForSelector('.mlist');
+  const open = await win.evaluate(() => ({ ui: document.querySelectorAll('.mlist .mrow').length, want: Math.min(100, window.CFA.scoring.missLog(App.data.attempts, App.data.stats).filter(r => !r.fixed).length) }));
+  check('mistake log lists the misses still to fix', open.ui > 0 && open.ui === open.want, JSON.stringify(open));
+  await shot(win, '14-mistake-log');
+  await win.selectOption('#fwhy', 'calc');
+  await win.click('label:has(input[name=fst][value=all])');
+  const calcRows = await win.evaluate(() => [...document.querySelectorAll('.mlist .mrow')].map(r => r.querySelector('button[data-why=calc]').getAttribute('aria-pressed')));
+  check('mistake log: filter by reason', calcRows.length === 1 && calcRows[0] === 'true', JSON.stringify(calcRows));
+  await win.click('label:has(input[name=mcount][value=all])');
+  await win.click('[data-drillmiss]');
+  await win.waitForSelector('#q0');
+  const md = await win.evaluate(() => ({ kind: App.data.session.kind, ids: App.data.session.items.map(i => i.qid) }));
+  check('mistake log: "Start the drill" drills exactly the filtered questions', md.kind === 'mistakes' && md.ids.length === 1 && md.ids[0] === tgt.qid, JSON.stringify(md));
+
+  // strike-out in a drill, then tag the miss straight after the reveal
+  const key = await win.evaluate(() => App.data.session.items[0].q.ans), others = ['A', 'B', 'C'].filter(L => L !== key);
+  await win.click(`#q0 label.opt[data-opt=${others[0]}]`, { button: 'right' });
+  await win.keyboard.press('Shift+' + others[1]);
+  const st1 = await win.evaluate(() => ({ struck: App.data.session.items[0].struck, cls: [...document.querySelectorAll('#q0 label.opt.struck')].map(l => l.dataset.opt), ans: App.data.session.items[0].ans }));
+  check('drill: right-click and Shift+letter strike options out without answering', JSON.stringify(st1.struck) === JSON.stringify(others) && st1.cls.join() === others.join() && !st1.ans, JSON.stringify(st1));
+  await shot(win, '15-drill-strike');
+  await win.click(`#q0 label.opt[data-opt=${others[0]}] .bub`);
+  check('drill: choosing a struck option brings it back', await win.evaluate(o => JSON.stringify(App.data.session.items[0].struck) === JSON.stringify([o]), others[1]));
+  await win.click('#q0 button[data-conf=sure]');
+  await win.waitForSelector('#q0 button[data-why=concept]');
+  await win.click('#q0 button[data-why=concept]');
+  check('drill: a miss can be tagged right after the reveal', await win.evaluate(() => App.data.session.items[0].why === 'concept'));
+  await win.click('.bar button[data-finish]');
+  await win.waitForSelector('.score');
+  const tagAfter = await win.evaluate(q => ({ why: App.data.attempts[0].items[0].why, kind: App.data.attempts[0].kind, counts: App.data.stats.get(q).whyCounts }), tgt.qid);
+  check('drill: the tag is kept with the attempt and counted on the question', tagAfter.kind === 'mistakes' && tagAfter.why === 'concept' && tagAfter.counts.concept === 1 && tagAfter.counts.calc === 1, JSON.stringify(tagAfter));
+
+  // strike-out in a mock survives moving, the review screen and a restart
+  await win.click('.tabs button[data-route=mocks]');
+  await win.click('[data-mock=quant]');
+  await win.waitForSelector('#dlg[open]');
+  await dlg(win, 'start');
+  await win.waitForSelector('.exam-wrap');
+  await win.keyboard.press('Shift+A');
+  const struckA = () => win.evaluate(() => !!document.querySelector('.xq label.opt[data-opt=A].struck') && App.data.session.items[App.data.session.idx].struck.includes('A'));
+  const s1 = await struckA();
+  await shot(win, '16-mock-strike');
+  await win.keyboard.press('ArrowRight'); await win.keyboard.press('ArrowLeft');
+  const s2 = await struckA();
+  await win.click('[data-review]'); await win.click('[data-back]');
+  const s3 = await struckA();
+  await app.close();
+  ({ app, win } = await launch()); global.W = () => win;
+  await win.click('[data-resume]');
+  await win.waitForSelector('.exam-wrap');
+  const s4 = await struckA();
+  check('mock: strike-out survives moving, the review screen and a restart', s1 && s2 && s3 && s4, JSON.stringify([s1, s2, s3, s4]));
+  await win.click('[data-review]'); await win.click('[data-end]');
+  await win.waitForSelector('.score');
+
+  await win.click('.tabs button[data-route=dashboard]');
+  await win.waitForSelector('.mix');
+  const dashWhy = await win.evaluate(() => [...document.querySelectorAll('.sheet')].find(s => /Why I miss/.test(s.textContent)).textContent.replace(/\s+/g, ' '));
+  check('dashboard: "Why I miss" shows the tagged mix', /Concept ?1/.test(dashWhy) && /Calc ?1/.test(dashWhy) && /2 of \d+ misses tagged/.test(dashWhy), dashWhy.slice(0, 120));
+  await win.locator('.mix').first().scrollIntoViewIfNeeded(); await shot(win, '17-dashboard-why');
+
+  // question pack: share chapter 1.8 from the bank, then open it on Import (all duplicates here)
+  const PACK = path.join(BASE, 'pack-1.8.jsonl'); fs.rmSync(PACK, { force: true });
+  const stubDialogs = a => a.evaluate(({ dialog }, p) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: p }); dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [p] }); }, PACK);
+  await stubDialogs(app);
+  await win.click('.tabs button[data-route=bank]');
+  await win.selectOption('#bf select[name=chapter]', '1.8');
+  const nShare = await win.evaluate(() => parseInt(document.querySelector('#bcount').textContent, 10));
+  await win.click('[data-share]');
+  await win.waitForFunction(() => [...document.querySelectorAll('#toast div')].some(d => /Send the file to a friend/.test(d.textContent)), null, { timeout: 10000 });
+  const packLines = fs.existsSync(PACK) ? fs.readFileSync(PACK, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
+  check('pack: shared file has one line per matching question, without notes', nShare > 0 && packLines.length === nShare && packLines.every(o => !('note' in o) && !('flagged' in o)), `${packLines.length} of ${nShare}`);
+  await win.click('.tabs button[data-route=import]');
+  await win.click('[data-openfile]');
+  await win.waitForSelector('#pv .sum');
+  const sumDup = await win.textContent('#pv .sum');
+  check('pack: opening it again here finds only duplicates', new RegExp(`^0readytosave${nShare}duplicates?`).test(sumDup.replace(/\s+/g, '')), sumDup.replace(/\s+/g, ' '));
+
   // ---------------------------------------------------------------- single instance
   const second = spawn(EXE, (APPDIR ? [APPDIR] : []).concat(['--no-sandbox']), { env, stdio: 'ignore' });
   const code = await new Promise(res => { const t = setTimeout(() => { second.kill(); res('still running'); }, 8000); second.on('exit', c => { clearTimeout(t); res(c); }); });
@@ -211,6 +306,23 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
 
   const errs = win.errors.filter(e => !/Content Security Policy/.test(e));
   check('no console errors', errs.length === 0, errs.join(' | '));
+  await app.close();
+
+  // ---------------------------------------------------------------- 10. the pack in a fresh data folder (a friend's PC)
+  const DATA2 = BASE + '/data-friend'; fs.rmSync(DATA2, { recursive: true, force: true });
+  ({ app, win } = await launch({ CFA_L1_MOCK_DATA_DIR: DATA2 })); global.W = () => win;
+  await stubDialogs(app);
+  await win.click('.tabs button[data-route=import]');
+  await win.click('[data-openfile]');
+  await win.waitForSelector('#pv .sum');
+  const sampleDups = packLines.filter(o => o.source === 'sample').length, wantReady = packLines.length - sampleDups;
+  const sumFresh = (await win.textContent('#pv .sum')).replace(/\s+/g, '');
+  check('pack: a fresh app gets every question that is new to it', sumFresh.startsWith(`${wantReady}readytosave`) && (!sampleDups || sumFresh.includes(`${sampleDups}duplicate`)), sumFresh);
+  await win.click('[data-save]');
+  await win.waitForSelector('[data-drillnew]');
+  check('pack: saved into the fresh bank', (await win.evaluate(() => App.data.questions.length)) === 12 + wantReady);
+  const errs2 = win.errors.filter(e => !/Content Security Policy/.test(e));
+  check('fresh app: no console errors', errs2.length === 0, errs2.join(' | '));
   await app.close();
   const failed = results.filter(r => !r.ok);
   console.log(`\n${results.length - failed.length}/${results.length} checks passed`);

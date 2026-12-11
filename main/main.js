@@ -184,6 +184,23 @@ ipcMain.handle('backup:open', async () => {
     return { ok: true, name: path.basename(r.filePaths[0]), text: await fs.promises.readFile(r.filePaths[0], 'utf8') };
   } catch (e) { return { ok: false, error: e.message }; }
 });
+// Question packs: plain text files (JSON Lines) the user saves or opens through a native dialog.
+ipcMain.handle('file:saveText', async (_e, text, suggested) => {
+  if (typeof text !== 'string' || !text.length || text.length > 50 * 1024 * 1024) return { ok: false, error: 'Nothing to save' };
+  const dir = path.dirname(backupDir()); try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { /* ignore */ }
+  const name = String(suggested || 'questions.jsonl').replace(/[^\w .-]/g, '_').slice(0, 120);
+  const r = await dialog.showSaveDialog(win, { title: 'Save a question pack', defaultPath: path.join(dir, name), filters: [{ name: 'Question pack (JSON Lines)', extensions: ['jsonl'] }, { name: 'Text', extensions: ['txt'] }] });
+  if (r.canceled || !r.filePath) return { ok: false };
+  try { await fs.promises.writeFile(r.filePath, text, 'utf8'); return { ok: true, path: r.filePath }; } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('file:openText', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Open a question pack', defaultPath: path.dirname(backupDir()), properties: ['openFile'], filters: [{ name: 'Question pack or text', extensions: ['jsonl', 'json', 'txt', 'md'] }, { name: 'All files', extensions: ['*'] }] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false };
+  try {
+    const st = await fs.promises.stat(r.filePaths[0]); if (st.size > 20 * 1024 * 1024) return { ok: false, error: 'That file is larger than 20 MB' };
+    return { ok: true, name: path.basename(r.filePaths[0]), text: await fs.promises.readFile(r.filePaths[0], 'utf8') };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('backup:folder', async () => { await fs.promises.mkdir(backupDir(), { recursive: true }); return shell.openPath(backupDir()); });
 ipcMain.handle('backup:dir', () => backupDir());
 

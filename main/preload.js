@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('api', {
   openBackupFile: () => ipcRenderer.invoke('backup:open'),
   openBackupFolder: () => ipcRenderer.invoke('backup:folder'),
   backupDir: () => ipcRenderer.invoke('backup:dir'),
+  saveTextFile: (text, suggestedName) => ipcRenderer.invoke('file:saveText', String(text), String(suggestedName || '')),
+  openTextFile: () => ipcRenderer.invoke('file:openText'),
   copy: text => ipcRenderer.invoke('clipboard:write', String(text)),
   setMockRunning: on_ => ipcRenderer.send('mock:running', !!on_),
   toggleFullScreen: () => ipcRenderer.send('win:fullscreen-toggle'),

@@ -16,7 +16,7 @@
           <label class="lbl" for="paste">Paste here</label>
           <textarea id="paste" class="code" spellcheck="false" placeholder='${esc(EXAMPLE)}'>${esc(draft)}</textarea>
           <div class="row"><label class="small" for="defMod">Module for lines without one</label><select id="defMod">${App.moduleOptions(want, { blank: 'None: such lines are errors' })}</select></div>
-          <div class="acts"><button class="go" data-preview>Preview</button><button class="btn ghost" data-clear>Clear</button></div>
+          <div class="acts"><button class="go" data-preview>Preview</button>${App.api ? '<button class="btn" data-openfile>Open a file…</button>' : ''}<button class="btn ghost" data-clear>Clear</button></div>
           <div id="pv"></div>
           <details><summary>Format</summary><p class="small">Required: <b>module</b>, <b>q</b>, <b>A</b>, <b>B</b>, <b>C</b>, <b>ans</b>, <b>why</b>. Optional: topic (default QM), los, diff (warm, exam or hard; default exam), wrong, keys, id, source. Module can be a code like 1.1.4 or a module name.</p><pre class="prompt">${esc(EXAMPLE)}</pre></details>
         </section>
@@ -70,6 +70,11 @@
     view.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-preview')) run();
+      if (b.hasAttribute('data-openfile')) {
+        const r = await App.api.openTextFile();
+        if (r && r.ok) { ta.value = r.text; draft = r.text; remap = {}; run(); App.toast(`Opened ${r.name}. Check the preview, then save.`); }
+        else if (r && r.error) App.toast(r.error, true);
+      }
       if (b.hasAttribute('data-clear')) { ta.value = ''; draft = ''; remap = {}; $('#pv').innerHTML = ''; }
       if (b.hasAttribute('data-applyremap')) {
         view.querySelectorAll('[data-remap]').forEach(sel => { const u = preview.unknown[Number(sel.dataset.remap)]; remap[u.raw] = sel.value || '__skip__'; });

@@ -1,7 +1,7 @@
 /* Shared rendering: question cards in the booklet style, per-question tools, bar rows and inline SVG charts. */
 (function () {
   'use strict';
-  const { util, prompt } = window.CFA;
+  const { util, prompt, config } = window.CFA;
   const App = window.App, esc = util.esc, L3 = ['A', 'B', 'C'];
   const R = App.R = {};
   const CONF = { sure: 'Sure', unsure: 'Unsure', guess: 'Guess' };
@@ -23,15 +23,23 @@
       <div class="mynote" id="note${idx}">${bq.note ? `<p><span class="lbl">My note</span>${esc(bq.note)}</p>` : ''}</div>`;
   };
 
+  /** "Why did I miss it?" tag buttons for a missed (wrong or blank) item. */
+  R.whyHTML = function (it, idx) {
+    if (it.ans === it.q.ans) return '';
+    return `<div class="why"><span class="lbl">Why did I miss it?</span>${config.WHY.map(w => `<button type="button" data-why="${w.code}" data-i="${idx}" aria-pressed="${it.why === w.code}" title="${esc(w.hint)}">${esc(w.label)}</button>`).join('')}</div>`;
+  };
+
   /**
-   * Booklet card. it: {qid, q, ans, conf, checked}. o: {idx, n, reveal, lock, confMode:'check'|'tag'|null, tools}
+   * Booklet card. it: {qid, q, ans, conf, checked, why, struck}.
+   * o: {idx, n, reveal, lock, confMode:'check'|'tag'|null, tools, tag (why buttons on a revealed miss), strike (strike-out buttons)}
    */
   R.qCard = function (it, o) {
-    const q = it.q, a = it.ans, rv = !!o.reveal;
+    const q = it.q, a = it.ans, rv = !!o.reveal, canStrike = !!o.strike && !rv && !o.lock, struck = new Set(canStrike ? it.struck || [] : []);
     const opts = L3.map(L => {
-      const cls = rv ? (L === q.ans ? 'right' : L === a ? 'miss' : '') : '';
+      const cls = rv ? (L === q.ans ? 'right' : L === a ? 'miss' : '') : struck.has(L) ? 'struck' : '';
       const mk = rv ? (L === q.ans ? `<span class="mk ok">${L === a ? '✓ Your answer' : '✓ Correct'}</span>` : L === a ? '<span class="mk no">✗ Your answer</span>' : '') : '';
-      return `<label class="opt ${cls}"><input type="radio" name="r${o.idx}" value="${L}" data-i="${o.idx}" ${a === L ? 'checked' : ''} ${o.lock || rv ? 'disabled' : ''}><span class="bub">${L}</span><span class="ot">${esc(q[L])}</span>${mk}</label>`;
+      const sb = canStrike ? `<button type="button" class="strike" data-strike="${L}" data-i="${o.idx}" aria-pressed="${struck.has(L)}" aria-label="${struck.has(L) ? 'Bring back' : 'Strike out'} option ${L}" title="${struck.has(L) ? 'Bring back' : 'Strike out'} (right-click, or Shift+${L})">✕</button>` : '';
+      return `<label class="opt ${cls}" data-opt="${L}" data-i="${o.idx}"><input type="radio" name="r${o.idx}" value="${L}" data-i="${o.idx}" ${a === L ? 'checked' : ''} ${o.lock || rv ? 'disabled' : ''}><span class="bub">${L}</span><span class="ot">${esc(q[L])}</span>${mk}${sb}</label>`;
     }).join('');
     let conf = '';
     if (!rv && a && o.confMode) {
@@ -39,7 +47,7 @@
     }
     return `<article class="q" id="q${o.idx}" data-i="${o.idx}"><div class="qh"><span class="qn">${o.n}</span><p class="los">${esc(q.module)}${q.los ? ' · ' + esc(q.los) : ''}</p></div>
       <p class="stem">${esc(q.q)}</p><div class="opts" role="radiogroup" aria-label="Question ${o.n}">${opts}</div>${conf}
-      ${rv ? `<div class="ex">${R.exHTML(q, a, it.conf)}${o.tools ? R.toolsHTML(it, o.idx) : ''}</div>` : ''}</article>`;
+      ${rv ? `<div class="ex">${R.exHTML(q, a, it.conf)}${o.tag ? R.whyHTML(it, o.idx) : ''}${o.tools ? R.toolsHTML(it, o.idx) : ''}</div>` : ''}</article>`;
   };
 
   /** Wire the per-question tools inside a container whose items live in getItems(). */

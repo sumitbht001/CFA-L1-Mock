@@ -49,6 +49,13 @@
     const target = s.bankTarget, mods = config.modules(tree, 'QM'), atTarget = mods.filter(m => ms.get(m.code).count >= target).length;
     const cov = tree.filter(c => c.topic === 'QM').map(c => `<div class="cr"><div class="small"><b>${esc(c.code)}</b> ${esc(c.name)}</div><div class="mods">${c.modules.map(m => { const n = ms.get(m.code).count; return `<button type="button" class="m ${n >= target ? 'full' : ''} hc" data-fill="${esc(m.code)}" title="${esc(m.code + ' ' + m.name)}: ${n} of ${target}"><b>${esc(m.code)}</b><span class="num">${n}/${target}</span><span class="track"><span class="fill" data-w="${Math.min(100, n / target * 100)}"></span></span></button>`; }).join('')}</div></div>`).join('');
 
+    // Why I miss (last 4 weeks)
+    const mix = scoring.mistakeMix(atts, 28, today), mixMax = Math.max(1, ...Object.values(mix.counts));
+    const mixHTML = mix.total
+      ? `${config.WHY.map(w => `<div class="mix"><span class="nm" title="${esc(w.hint)}">${esc(w.label)}</span><span class="track"><span class="fill" data-w="${mix.counts[w.code] / mixMax * 100}"></span></span><span class="v num">${mix.counts[w.code]}</span></div>`).join('')}
+         <p class="small">${mix.tagged} of ${mix.total} misses tagged.${mix.untagged ? ` <button type="button" class="linkish" data-go="mistakes">Tag the other ${mix.untagged}</button>` : ''}</p>`
+      : '<p class="empty">No misses in the last 4 weeks. When you miss one, say why on the results page and your patterns show here.</p>';
+
     const topics = s.topics.map(t => `<span class="chip ${t.active ? 'solid' : 'soon'}" title="${esc(t.name)}">${esc(t.code)}${t.active ? '' : ' · coming soon'}</span>`).join(' ');
 
     view.innerHTML = `
@@ -67,6 +74,7 @@
           <div class="keyrow"><span class="hc a1">&lt;50%</span><span class="hc a2">50–59</span><span class="hc a3">60–69</span><span class="hc a4">70–84</span><span class="hc a5">85+</span><span class="hc none">no answers</span><span class="hc locked">not studied yet</span></div></section>
         <div>
           <section class="sheet"><h3>Weakest 5 modules</h3>${weakHTML}</section>
+          <section class="sheet"><h3>Why I miss, last 4 weeks</h3>${mixHTML}</section>
           <section class="sheet readiness"><h3>Readiness</h3><div class="big num ${ready.pct == null ? 'none' : ''}">${ready.pct == null ? '–' : ready.pct + '<span>%</span>'}</div>
             <p class="small">${ready.n ? `Weighted accuracy on <b>${ready.n}</b> timed question${ready.n === 1 ? '' : 's'} (mocks and timed drills), weighted by exam topic weights.` : 'Take a mock or a timed drill to get an estimate.'}</p>
             <p class="small mute">This is a practice estimate, not a pass prediction. CFA Institute publishes no fixed pass mark.</p></section>
