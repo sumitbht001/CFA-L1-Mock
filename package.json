@@ -1,0 +1,71 @@
+{
+  "name": "cfa-l1-mock",
+  "productName": "CFA L1 Mock",
+  "version": "1.0.0",
+  "description": "Offline CFA Level I practice booklet and mock exams",
+  "author": "CFA L1 Mock",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "dist": "electron-builder --win nsis portable --x64 --publish never",
+    "dist:dir": "electron-builder --win dir --x64 --publish never",
+    "dist:linux-dir": "electron-builder --linux dir --x64 --publish never",
+    "dist:from-linux": "node scripts/build-win.js"
+  },
+  "devDependencies": {
+    "electron": "45.4.1",
+    "electron-builder": "26.18.1",
+    "fake-indexeddb": "6.2.9",
+    "@fontsource-variable/archivo": "5.3.1",
+    "@fontsource-variable/source-serif-4": "5.3.2",
+    "@fontsource/ibm-plex-mono": "5.3.2"
+  },
+  "build": {
+    "appId": "com.cfal1mock.app",
+    "productName": "CFA L1 Mock",
+    "copyright": "Personal study tool",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main/**",
+      "app/**",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CFA L1 Mock",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "artifactName": "CFA-L1-Mock-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "CFA-L1-Mock-Portable-${version}.exe"
+    },
+    "linux": {
+      "target": [
+        "dir"
+      ],
+      "icon": "build/icon.png",
+      "category": "Education"
+    },
+    "publish": null
+  }
+}

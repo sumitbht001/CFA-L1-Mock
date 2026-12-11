@@ -1,0 +1,165 @@
+/* App shell: data store, navigation, dialogs, toasts, clipboard, backups. All pasted or stored text is escaped before it becomes HTML. */
+(function () {
+  'use strict';
+  const { util, config, db, srs, backup, samples } = window.CFA;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+  const esc = util.esc;
+  const api = window.api || null;
+
+  const App = window.App = {
+    $, $$, esc, api,
+    data: { settings: null, questions: [], stats: new Map(), attempts: [], session: null },
+    route: 'dashboard', params: {}, views: {}, info: { timeScale: 1 }, cleanup: null
+  };
+
+  // ---------------------------------------------------------------- store
+  App.load = async function () {
+    await db.open();
+    const stored = await db.getKV('settings');
+    App.data.settings = config.withDefaults(stored);
+    if (!stored) await db.setKV('settings', App.data.settings);
+    if (!(await db.getKV('seeded'))) { await db.putMany('questions', samples.list(Date.now())); await db.setKV('seeded', true); }
+    App.data.questions = await db.getAll('questions');
+    App.data.stats = new Map((await db.getAll('qstats')).map(s => [s.id, s]));
+    App.data.attempts = (await db.getAll('attempts')).sort((a, b) => b.created - a.created);
+    App.data.session = (await db.getKV('session')) || null;
+  };
+  App.settings = () => App.data.settings;
+  App.qById = id => App.data.questions.find(q => q.id === id);
+  App.saveSettings = async function (patch) {
+    Object.assign(App.data.settings, patch || {});
+    await db.setKV('settings', App.data.settings);
+    App.refreshBadges();
+  };
+  App.putQuestions = async function (list) {
+    await db.putMany('questions', list);
+    const map = new Map(App.data.questions.map(q => [q.id, q]));
+    for (const q of list) map.set(q.id, q);
+    App.data.questions = [...map.values()];
+    App.refreshBadges();
+  };
+  App.deleteQuestions = async function (ids) {
+    const set = new Set(ids);
+    await db.delMany('questions', ids);
+    App.data.questions = App.data.questions.filter(q => !set.has(q.id));
+    App.refreshBadges();
+  };
+  /** Apply a finished attempt to per-question stats and spaced repetition, then store it. */
+  App.recordAttempt = async function (att) {
+    const today = util.dayKey(), mode = att.kind === 'review' ? 'review' : att.kind, changed = [];
+    for (const it of att.items) {
+      if (!it.ans) continue;
+      const s = srs.applyAnswer(App.data.stats.get(it.qid), { id: it.qid, correct: it.ans === it.q.ans, conf: it.conf, mode, today, now: it.at || Date.now() });
+      App.data.stats.set(it.qid, s); changed.push(s);
+    }
+    if (changed.length) await db.putMany('qstats', changed);
+    await db.put('attempts', att);
+    App.data.attempts = [att, ...App.data.attempts.filter(a => a.id !== att.id)];
+    App.refreshBadges();
+  };
+  App.saveSession = async function (s) { App.data.session = s; await db.setKV('session', s); };
+  App.clearSession = async function () { App.data.session = null; await db.delKV('session'); App.setMockRunning(false); };
+  App.dueIds = function () {
+    const live = new Set(App.data.questions.filter(q => !q.reported).map(q => q.id));
+    return srs.dueIds([...App.data.stats.values()].filter(s => live.has(s.id)), util.dayKey());
+  };
+
+  // ---------------------------------------------------------------- backups
+  App.backupNow = async function (reason) {
+    const data = await db.exportAll();
+    const json = JSON.stringify(backup.make(data, reason));
+    if (!api) { App._lastBackup = json; return { ok: true, name: 'memory' }; }
+    const r = await api.writeBackup(json, reason);
+    return r;
+  };
+  App.dailyBackup = async function () {
+    const today = util.dayKey();
+    if (App.data.settings.lastBackupDay === today) return;
+    try { const r = await App.backupNow('daily'); if (r && r.ok) await App.saveSettings({ lastBackupDay: today }); } catch (e) { console.error(e); }
+  };
+  App.restoreData = async function (data) {
+    await db.replaceAll(data);
+    await App.load();
+    App.applyTheme(App.data.settings.theme);
+    App.syncReminder();
+    App.refreshBadges();
+  };
+
+  // ---------------------------------------------------------------- shell
+  App.refreshBadges = function () {
+    const n = App.dueIds().length, b = $('#dueBadge');
+    if (b) { b.textContent = n; b.hidden = !n; }
+    if (api) api.setDueCount(n);
+  };
+  App.applyTheme = function (t) {
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+    if (api) api.setTheme(t || 'auto');
+  };
+  App.syncReminder = function () { if (api) api.setReminder(App.data.settings.reminder); };
+  App.setMockRunning = function (on) { document.body.classList.toggle('exam', !!on); if (api) api.setMockRunning(!!on); };
+
+  App.go = function (route, params) {
+    if (App.cleanup) { try { App.cleanup(); } catch (e) { console.error(e); } App.cleanup = null; }
+    App.route = route; App.params = params || {};
+    $$('.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.route === route ? 'page' : 'false'));
+    // A fresh container per screen, so event listeners never pile up across screens.
+    const old = $('#view'), view = old.cloneNode(false);
+    old.replaceWith(view);
+    window.scrollTo(0, 0);
+    const fn = App.views[route];
+    if (!fn) { view.innerHTML = '<p>Unknown screen.</p>'; return; }
+    Promise.resolve(fn(view, App.params)).then(() => App.applyWidths(view)).catch(e => { console.error(e); view.innerHTML = `<div class="sheet"><h3>Something went wrong</h3><p class="mute">${esc(e && e.message || e)}</p></div>`; });
+  };
+
+  /** Bar widths come from data-w (percent) so no inline style attributes are needed under the CSP. */
+  App.applyWidths = function (root) {
+    $$('[data-w]', root || document).forEach(el => { el.style.width = Math.max(0, Math.min(100, Number(el.dataset.w) || 0)) + '%'; });
+    $$('[data-l]', root || document).forEach(el => { el.style.left = Math.max(0, Math.min(100, Number(el.dataset.l) || 0)) + '%'; });
+  };
+
+  App.toast = function (msg, err) {
+    const t = document.createElement('div'); t.textContent = msg; if (err) t.className = 'err';
+    $('#toast').append(t); setTimeout(() => t.remove(), err ? 6000 : 3200);
+  };
+  App.copy = async function (text, label) {
+    try { if (api) await api.copy(text); else await navigator.clipboard.writeText(text); App.toast(label || 'Copied to the clipboard'); return true; }
+    catch (e) { App.toast('Copy was blocked', true); return false; }
+  };
+
+  /** Modal built from escaped HTML. Resolves with the clicked button's value, or null on cancel. */
+  App.dialog = function (o) {
+    const d = $('#dlg');
+    d.innerHTML = `<form method="dialog"><div class="dh"><h3>${esc(o.title)}</h3></div><div class="db">${o.body || ''}</div><div class="df">${(o.buttons || [{ label: 'OK', value: 'ok', cls: 'solid' }]).map(b => `<button class="btn ${b.cls || ''}" value="${esc(b.value)}" ${b.disabled ? 'disabled' : ''}>${esc(b.label)}</button>`).join('')}</div></form>`;
+    return new Promise(res => {
+      const form = $('form', d);
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const v = e.submitter ? e.submitter.value : null;
+        if (o.validate && v && v !== 'cancel') { const err = o.validate(v, d); if (err) { App.toast(err, true); return; } }
+        const out = o.collect && v && v !== 'cancel' ? o.collect(v, d) : v;
+        d.close(); res(v === 'cancel' ? null : out);
+      });
+      d.addEventListener('cancel', () => res(null), { once: true });
+      d.showModal();
+      if (o.onOpen) o.onOpen(d);
+    });
+  };
+  App.confirm = async function (title, body, okLabel, danger) {
+    const v = await App.dialog({ title, body: `<p>${esc(body)}</p>`, buttons: [{ label: 'Cancel', value: 'cancel', cls: 'ghost' }, { label: okLabel || 'OK', value: 'ok', cls: danger ? 'warn solid' : 'solid' }] });
+    return v === 'ok';
+  };
+
+  App.moduleLabel = function (code) { const m = config.moduleIndex(App.data.settings.tree).get(code); return m ? `${m.code} ${m.name}` : code; };
+  App.moduleOptions = function (selected, opts) {
+    opts = opts || {};
+    const tree = App.data.settings.tree;
+    return (opts.blank ? `<option value="">${esc(opts.blank)}</option>` : '') + tree.map(c => `<optgroup label="${esc(c.code + ' ' + c.name)}">${c.modules.map(m => `<option value="${esc(m.code)}" ${m.code === selected ? 'selected' : ''}>${esc(m.code + ' ' + m.name)}</option>`).join('')}</optgroup>`).join('');
+  };
+  App.status = function (q) {
+    const s = App.data.stats.get(q.id), out = [];
+    if (!s || !s.seen) out.push('unseen'); else { out.push(s.last); if (s.lastConf === 'guess') out.push('guessed'); }
+    if (q.flagged) out.push('flagged'); if (q.reported) out.push('reported');
+    return out;
+  };
+})();

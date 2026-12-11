@@ -1,0 +1,269 @@
+/* Drill setup, mock setup (with shortfall check), mistake review and saved configs. */
+(function () {
+  'use strict';
+  const { util, config, assemble, srs, scoring } = window.CFA;
+  const App = window.App, esc = util.esc;
+  const KIND = { drill: 'Drill', review: 'Mistake review', quant: 'Quant mock', long: 'Long Quant mock', full: 'Full mock', retake: 'Retake' };
+  App.KIND = KIND;
+
+  const seg = (name, opts, cur) => `<div class="seg" role="radiogroup">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${esc(v)}" ${String(v) === String(cur) ? 'checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div>`;
+  const chk = (name, value, label, on, extra) => `<label class="chk"><input type="checkbox" name="${name}" value="${esc(value)}" ${on ? 'checked' : ''} ${extra || ''}><span class="box">✓</span><span>${label}</span></label>`;
+  const val = (root, name) => { const el = root.querySelector(`input[name="${name}"]:checked`); return el ? el.value : null; };
+  const vals = (root, name) => [...root.querySelectorAll(`input[name="${name}"]:checked`)].map(i => i.value);
+  App.ui = { seg, chk, val, vals };
+
+  function countBy(qs) { const m = new Map(); for (const q of qs) if (!q.reported) m.set(q.module, (m.get(q.module) || 0) + 1); return m; }
+
+  // ---------------------------------------------------------------- shortfall and start helpers
+  function shortfallTable(rows) {
+    return `<table class="wt"><thead><tr><th>Chapter</th><th class="r">Wanted</th><th class="r">Found</th><th class="r">In bank</th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(r.chapter)}</b> ${esc(r.name)}</td><td class="r">${r.want}</td><td class="r ${r.got < r.want ? 'warn-t' : ''}">${r.got}</td><td class="r">${r.have}</td></tr>`).join('')}</tbody></table>`;
+  }
+  /** Module in the chapter with the fewest questions: the best place to "go fill". */
+  function thinnestModule(chapterCode) {
+    const ch = App.settings().tree.find(c => c.code === chapterCode); if (!ch || !ch.modules.length) return '';
+    const st = config.studiedSet(App.settings()), counts = countBy(App.data.questions);
+    const mods = ch.modules.filter(m => st.has(m.code));
+    return (mods.length ? mods : ch.modules).slice().sort((a, b) => (counts.get(a.code) || 0) - (counts.get(b.code) || 0))[0].code;
+  }
+
+  App.startDrill = async function (cfg) {
+    const s = App.settings();
+    const r = assemble.pickDrill({ questions: App.data.questions, stats: App.data.stats, settings: s, scope: cfg.scope, diff: cfg.diff, count: cfg.count, order: cfg.order });
+    const mods = cfg.scope.type === 'modules' ? cfg.scope.modules : config.modules(s.tree).filter(m => (cfg.scope.chapters || []).includes(m.chapter)).map(m => m.code);
+    if (!r.items.length) {
+      const v = await App.dialog({ title: 'No questions to drill', body: `<p>Nothing in your bank matches this drill${cfg.order === 'weakest' ? ' (weakest-first only uses modules up to your studied-up-to marker)' : ''}${cfg.diff && cfg.diff !== 'any' ? ` at ${esc(config.DIFFS[cfg.diff])} difficulty` : ''}.</p><p class="mute">Import questions for these modules, or widen the drill.</p>`, buttons: [{ label: 'Close', value: 'cancel', cls: 'ghost' }, { label: 'Go fill it', value: 'fill', cls: 'solid' }] });
+      if (v === 'fill') App.go('import', { module: mods[0] || '' });
+      return;
+    }
+    if (r.shortfall) {
+      const v = await App.dialog({ title: 'Not enough questions yet', body: `<p>You asked for <b>${cfg.count}</b>, and <b>${r.items.length}</b> match. Start with ${r.items.length}, or add more first.</p>`, buttons: [{ label: 'Cancel', value: 'cancel', cls: 'ghost' }, { label: 'Go fill it', value: 'fill' }, { label: `Start with ${r.items.length}`, value: 'start', cls: 'solid' }] });
+      if (v === 'fill') return App.go('import', { module: mods[0] || '' });
+      if (v !== 'start') return;
+    }
+    const n = r.items.length, timed = !!cfg.timer;
+    App.newSession({
+      kind: cfg.kind || 'drill', title: cfg.title || drillTitle(cfg), view: 'booklet', reveal: cfg.reveal || 'each', timed,
+      parts: [{ from: 0, to: n, totalMs: timed ? n * config.PACE_SEC * 1000 : null }], questions: r.items, config: cfg
+    });
+  };
+
+  function drillTitle(cfg) {
+    const s = App.settings(), sc = cfg.scope;
+    let what;
+    if (sc.type === 'modules') what = sc.modules.length === 1 ? App.moduleLabel(sc.modules[0]) : `${sc.modules.length} modules`;
+    else { const names = (sc.chapters || []).map(c => { const ch = s.tree.find(x => x.code === c); return ch ? `${ch.code} ${ch.name}` : c; }); what = names.length === 1 ? names[0] : `${names.length} chapters`; if (sc.type === 'mix') what = 'Chapter mix: ' + what; }
+    return `Drill · ${what}`;
+  }
+
+  /** Mock start: always show what was assembled; flag any shortfall and offer start anyway or go fill. */
+  App.startMock = async function (kind, opts) {
+    opts = opts || {};
+    const s = App.settings(), M = config.MOCKS[kind];
+    if (kind === 'full' && !s.topics.every(t => t.active)) return App.toast('The full mock unlocks when all ten topics are active.', true);
+    const r = kind === 'full'
+      ? assemble.assembleFull({ questions: App.data.questions, stats: App.data.stats, settings: s })
+      : assemble.assembleMock({ questions: App.data.questions, stats: App.data.stats, settings: s, n: M.n, topic: 'QM' });
+    const got = r.items.length;
+    if (!got) {
+      const v = await App.dialog({ title: 'No questions for this mock yet', body: `<p>Your bank has no questions in the modules you have studied. Mocks only draw from modules up to your studied-up-to marker.</p>${shortfallTable(r.alloc)}`, buttons: [{ label: 'Close', value: 'cancel', cls: 'ghost' }, { label: 'Go fill it', value: 'fill', cls: 'solid' }] });
+      if (v === 'fill') App.go('import', { module: r.alloc[0] ? thinnestModule(r.alloc[0].chapter) : '' });
+      return;
+    }
+    const perQ = kind === 'full' ? M.minutesPerSession * 60000 / M.perSession : M.minutes * 60000 / M.n;
+    const short = r.shortfall.length > 0;
+    const mins = kind === 'full' ? `2 sessions of ${M.perSession} questions, ${M.minutesPerSession} minutes each` : `${got} questions in ${util.fmtClock(got * perQ)}`;
+    const body = `${short ? `<p class="warn-t"><b>Short by ${r.wanted - got} question${r.wanted - got === 1 ? '' : 's'}.</b> The chapters marked below do not have enough unused questions. Start with ${got} (time scales to ${config.PACE_SEC} seconds a question), or add more first.</p>` : `<p>${esc(mins)}. Unseen questions first, then the ones you saw longest ago. No repeats.</p>`}
+      ${shortfallTable(r.alloc)}
+      <p class="note">Exam conditions: one question per screen, no explanations until the end. Unanswered questions score zero and there is no penalty for guessing.</p>`;
+    const buttons = [{ label: 'Cancel', value: 'cancel', cls: 'ghost' }];
+    if (short) buttons.push({ label: 'Go fill it', value: 'fill' });
+    buttons.push({ label: short ? `Start anyway with ${got}` : 'Begin', value: 'start', cls: 'solid' });
+    const v = await App.dialog({ title: `${KIND[kind]}: ready`, body, buttons });
+    if (v === 'fill') return App.go('import', { module: thinnestModule(r.shortfall[0].chapter) });
+    if (v !== 'start') return;
+    let parts;
+    if (kind === 'full') {
+      const a = r.sessions[0].length, b = r.sessions[1].length;
+      parts = [{ from: 0, to: a, totalMs: Math.round(a * perQ) }];
+      if (b) parts.push({ from: a, to: a + b, totalMs: Math.round(b * perQ) });
+    } else parts = [{ from: 0, to: got, totalMs: Math.round(got * perQ) }];
+    App.newSession({ kind, title: KIND[kind], view: 'exam', reveal: 'end', timed: true, parts, questions: r.items, config: { kind, breakOn: opts.breakOn !== false, fullscreen: !!opts.fullscreen }, hideTimer: opts.hideTimer != null ? opts.hideTimer : s.timer.hideMockTimer, fullscreen: !!opts.fullscreen });
+  };
+
+  /** Retake only the missed (and blank) questions from an attempt that are still in the bank. */
+  App.retakeMissed = async function (att) {
+    const sc = scoring.scoreAttempt(att, App.settings().tree);
+    const qs = sc.misses.map(i => App.qById(att.items[i].qid)).filter(Boolean);
+    if (!qs.length) return App.toast(sc.misses.length ? 'Those questions are no longer in your bank.' : 'Nothing missed in that attempt.');
+    const exam = ['quant', 'long', 'full', 'retake'].includes(att.kind) && att.timed;
+    App.newSession({
+      kind: 'retake', title: `Retake: missed from ${att.title}`, view: exam ? 'exam' : 'booklet', reveal: exam ? 'end' : 'each', timed: !!att.timed,
+      parts: [{ from: 0, to: qs.length, totalMs: att.timed ? qs.length * config.PACE_SEC * 1000 : null }], questions: util.shuffle(qs), config: { from: att.id },
+      hideTimer: App.settings().timer.hideMockTimer
+    });
+  };
+
+  // ---------------------------------------------------------------- saved configs
+  async function saveConfig(kind, cfg, suggested) {
+    const name = await App.dialog({
+      title: 'Save this setup', body: `<div class="form"><label>Name<input type="text" id="cfgName" maxlength="60" value="${esc(suggested)}"></label></div>`,
+      buttons: [{ label: 'Cancel', value: 'cancel', cls: 'ghost' }, { label: 'Save', value: 'ok', cls: 'solid' }],
+      validate: (v, d) => d.querySelector('#cfgName').value.trim() ? '' : 'Give it a name',
+      collect: (v, d) => d.querySelector('#cfgName').value.trim(), onOpen: d => d.querySelector('#cfgName').select()
+    });
+    if (!name) return;
+    const list = (App.settings().savedConfigs || []).concat({ id: util.uid(), name, kind, cfg });
+    await App.saveSettings({ savedConfigs: list }); App.toast('Saved'); App.go(App.route, App.params);
+  }
+  function savedList(kinds) {
+    const list = (App.settings().savedConfigs || []).filter(c => kinds.includes(c.kind));
+    if (!list.length) return '<p class="small mute">Nothing saved yet.</p>';
+    return `<ul class="weak">${list.map(c => `<li><div><b>${esc(c.name)}</b><div class="small mute">${esc(KIND[c.kind] || c.kind)}${c.kind === 'drill' ? ` · ${c.cfg.count} questions · ${esc(c.cfg.order)}-first` : ''}</div></div><button class="btn sm solid" data-runcfg="${esc(c.id)}">Start</button><button class="btn sm ghost" data-delcfg="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">Delete</button></li>`).join('')}</ul>`;
+  }
+  function savedHandlers(view) {
+    view.addEventListener('click', async e => {
+      const run = e.target.closest('[data-runcfg]'), del = e.target.closest('[data-delcfg]');
+      if (run) { const c = App.settings().savedConfigs.find(x => x.id === run.dataset.runcfg); if (!c) return; if (c.kind === 'drill') App.startDrill(c.cfg); else App.startMock(c.kind, c.cfg); }
+      if (del) { await App.saveSettings({ savedConfigs: App.settings().savedConfigs.filter(x => x.id !== del.dataset.delcfg) }); App.go(App.route, App.params); }
+    });
+  }
+
+  // ---------------------------------------------------------------- Drill view
+  App.views.drill = function (view, params) {
+    const s = App.settings(), tree = s.tree, counts = countBy(App.data.questions), studied = config.studiedSet(s);
+    const active = new Set(s.topics.filter(t => t.active).map(t => t.code));
+    const chs = tree.filter(c => active.has(c.topic));
+    const pre = params && params.modules ? new Set(params.modules) : null;
+    const chCount = c => c.modules.reduce((a, m) => a + (counts.get(m.code) || 0), 0);
+    const chList = chs.map(c => `<div>${chk('ch', c.code, `<b>${esc(c.code)}</b> ${esc(c.name)} <span class="mute small">${chCount(c)} q${c.modules.some(m => studied.has(m.code)) ? '' : ' · not studied'}</span>`, !pre && c.modules.some(m => studied.has(m.code)))}</div>`).join('');
+    const modList = chs.map(c => `<fieldset><legend>${esc(c.code)} ${esc(c.name)}</legend><div class="row">${c.modules.map(m => chk('mod', m.code, `${esc(m.code)} <span class="mute small">${esc(m.name)} · ${counts.get(m.code) || 0}${studied.has(m.code) ? '' : ' · not studied'}</span>`, pre && pre.has(m.code))).join('')}</div></fieldset>`).join('');
+    const t = s.timer;
+    view.innerHTML = `
+      <div class="page-h"><h2>Drill</h2><p>Practise by chapter, by module, or a chapter mix that covers the recap lectures. Answers as you go or at the end.</p></div>
+      <div class="cols-side">
+        <form class="sheet" id="drillForm">
+          <fieldset><legend>What to drill</legend>${seg('scope', [['chapters', 'Chapters'], ['modules', 'Modules'], ['mix', 'Chapter mix']], pre ? 'modules' : 'chapters')}
+            <p class="note" id="mixNote" hidden>Chapter mix spreads questions across every module of the chapters you pick: use it for the recap lectures.</p>
+            <div id="chBox" class="row">${chList || '<p class="empty">No active topics with chapters.</p>'}</div>
+            <div id="modBox" hidden>${modList}</div>
+            <div class="acts"><button type="button" class="btn sm ghost" data-all>Select all</button><button type="button" class="btn sm ghost" data-none>Clear</button></div></fieldset>
+          <fieldset><legend>Difficulty</legend>${seg('diff', [['any', 'Any'], ['warm', 'Warm-up'], ['exam', 'Exam level'], ['hard', 'Hard']], 'any')}</fieldset>
+          <fieldset><legend>How many</legend><div class="row">${seg('count', [['10', '10'], ['20', '20'], ['30', '30'], ['custom', 'Custom']], '10')}<input type="number" id="customN" min="1" max="500" value="15" aria-label="Custom number of questions" hidden></div></fieldset>
+          <fieldset><legend>Order</legend>${seg('order', [['unseen', 'Unseen first'], ['weakest', 'Weakest first'], ['random', 'Random']], 'unseen')}
+            <p class="note">Weakest first only uses modules up to your studied-up-to marker.</p></fieldset>
+          <fieldset><legend>Timer and answers</legend><div class="row">${chk('timer', '1', `Timer at exam pace (${config.PACE_SEC} s a question)`, t.drillTimer)}</div>
+            <div class="row">${seg('reveal', [['each', 'Show answers as I go'], ['end', 'Show answers at the end']], t.reveal)}</div></fieldset>
+          <p class="note" id="avail"></p>
+          <div class="acts"><button type="submit" class="go">Start drill</button><button type="button" class="btn ghost" data-save>Save this setup</button></div>
+        </form>
+        <div>
+          <section class="sheet"><h3>Saved setups</h3>${savedList(['drill'])}</section>
+          <section class="sheet"><h3>Quick picks</h3><div class="acts">
+            <button class="btn sm" data-quick="weak">10 from my weakest modules</button>
+            <button class="btn sm" data-quick="mixall">20, chapter mix, everything studied</button>
+            <button class="btn sm" data-quick="unseen">20 I have never seen</button></div></section>
+        </div>
+      </div>`;
+    const form = view.querySelector('#drillForm');
+    const read = () => {
+      const scope = val(form, 'scope'), cn = val(form, 'count');
+      const count = cn === 'custom' ? Math.max(1, Math.min(500, parseInt(form.querySelector('#customN').value, 10) || 0)) : Number(cn);
+      return { scope: scope === 'modules' ? { type: 'modules', modules: vals(form, 'mod') } : { type: scope, chapters: vals(form, 'ch') }, diff: val(form, 'diff'), count, order: val(form, 'order'), timer: !!form.querySelector('input[name=timer]:checked'), reveal: val(form, 'reveal') };
+    };
+    const sync = () => {
+      const sc = val(form, 'scope');
+      form.querySelector('#chBox').hidden = sc === 'modules'; form.querySelector('#modBox').hidden = sc !== 'modules';
+      form.querySelector('#mixNote').hidden = sc !== 'mix';
+      form.querySelector('#customN').hidden = val(form, 'count') !== 'custom';
+      const cfg = read(), picked = cfg.scope.type === 'modules' ? cfg.scope.modules.length : cfg.scope.chapters.length;
+      const r = picked ? assemble.pickDrill({ questions: App.data.questions, stats: App.data.stats, settings: s, scope: cfg.scope, diff: cfg.diff, count: cfg.count, order: cfg.order }) : null;
+      form.querySelector('#avail').textContent = !picked ? `Pick at least one ${cfg.scope.type === 'modules' ? 'module' : 'chapter'}.` : `${r.available} question${r.available === 1 ? '' : 's'} match${r.shortfall ? `: ${r.shortfall} short of ${cfg.count}` : ''}.`;
+      form.querySelector('#avail').classList.toggle('warn', !picked || !!r.shortfall);
+    };
+    form.addEventListener('change', sync); form.addEventListener('input', sync); sync();
+    form.addEventListener('submit', e => {
+      e.preventDefault(); const cfg = read();
+      if (!(cfg.scope.type === 'modules' ? cfg.scope.modules.length : cfg.scope.chapters.length)) return App.toast('Pick what to drill first', true);
+      App.startDrill(cfg);
+    });
+    view.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-all') || b.hasAttribute('data-none')) {
+        const box = val(form, 'scope') === 'modules' ? '#modBox' : '#chBox';
+        form.querySelectorAll(box + ' input[type=checkbox]').forEach(i => { i.checked = b.hasAttribute('data-all'); }); sync();
+      }
+      if (b.hasAttribute('data-save')) { const cfg = read(); saveConfig('drill', cfg, drillTitle(cfg).replace('Drill · ', '')); }
+      const q = b.dataset.quick, allCh = chs.map(c => c.code);
+      if (q === 'weak') App.startDrill({ scope: { type: 'chapters', chapters: allCh }, diff: 'any', count: 10, order: 'weakest', timer: false, reveal: 'each', title: 'Drill · Weakest modules' });
+      if (q === 'mixall') App.startDrill({ scope: { type: 'mix', chapters: allCh.filter(c => assemble.studiedChapters(s, chs.find(x => x.code === c).topic).some(x => x.code === c)) }, diff: 'any', count: 20, order: 'unseen', timer: s.timer.drillTimer, reveal: s.timer.reveal, title: 'Drill · Chapter mix, everything studied' });
+      if (q === 'unseen') App.startDrill({ scope: { type: 'chapters', chapters: allCh }, diff: 'any', count: 20, order: 'unseen', timer: s.timer.drillTimer, reveal: s.timer.reveal, title: 'Drill · Never seen' });
+    });
+    savedHandlers(view);
+  };
+
+  // ---------------------------------------------------------------- Mocks view
+  App.views.mocks = function (view) {
+    const s = App.settings(), M = config.MOCKS, allActive = s.topics.every(t => t.active);
+    const studiedCh = assemble.studiedChapters(s, 'QM');
+    const marker = s.studied.QM ? App.moduleLabel(s.studied.QM) : 'everything';
+    const pool = assemble.eligible(App.data.questions, { modules: new Set(studiedCh.flatMap(c => c.modules)) }).length;
+    const card = (kind, title, line, disabled, why) => `<section class="sheet"><h3>${esc(title)}</h3><p class="big num">${kind === 'full' ? M.full.n : M[kind].n}<span> q</span></p><p>${esc(line)}</p>
+      ${disabled ? `<p class="note warn">${esc(why)}</p>` : ''}
+      <div class="acts"><button class="go" data-mock="${kind}" ${disabled ? 'disabled' : ''}>Begin</button><button class="btn sm ghost" data-savemock="${kind}" ${disabled ? 'disabled' : ''}>Save setup</button></div></section>`;
+    const recent = App.data.attempts.filter(a => a.finished).slice(0, 12);
+    const rows = recent.map(a => { const sc = scoring.scoreAttempt(a, s.tree); return `<li><div><b>${esc(a.title)}</b><div class="small mute">${esc(new Date(a.created).toLocaleString())} · ${sc.correct}/${sc.total}${a.autoSubmitted ? ' · time ran out' : ''}</div></div><span class="chip ${sc.pct >= 70 ? 'blue' : 'coral'}">${Math.round(sc.pct)}%</span><span class="acts"><button class="btn sm" data-view="${esc(a.id)}">Results</button>${sc.misses.length ? `<button class="btn sm ghost" data-retake="${esc(a.id)}">Retake ${sc.misses.length} missed</button>` : ''}</span></li>`; }).join('');
+    view.innerHTML = `
+      <div class="page-h"><h2>Mock exams</h2><p>Exam conditions: one question per screen, a navigator, flags and a countdown. Mocks use modules up to your studied-up-to marker (${esc(marker)}): ${pool} question${pool === 1 ? '' : 's'} available.</p></div>
+      <div class="cols3">
+        ${card('quant', 'Quant mock', `${M.quant.n} questions in ${M.quant.minutes} minutes, spread across your studied chapters by module count.`)}
+        ${card('long', 'Long Quant mock', `${M.long.n} questions in ${util.fmtClock(M.long.minutes * 60000)}, spread the same way.`)}
+        ${card('full', 'Full mock', `${M.full.n} questions in two sessions of ${M.full.perSession}, ${M.full.minutesPerSession} minutes each, topic mix by exam weights, optional break.`, !allActive, 'Unlocks when all ten topics are switched on in Settings.')}
+      </div>
+      <section class="sheet"><h3>Options</h3><div class="row">
+        ${chk('hide', '1', 'Start with the timer hidden', s.timer.hideMockTimer)}
+        ${chk('fs', '1', 'Full screen while the mock runs', true)}
+        ${chk('brk', '1', 'Break screen between full-mock sessions', true)}</div>
+        <p class="note">Keys: A/B/C answer, F flag, ← → move, 1/2/3 confidence. F11 toggles full screen; Esc does not end a mock.</p></section>
+      <div class="cols">
+        <section class="sheet"><h3>Saved mock setups</h3>${savedList(['quant', 'long', 'full'])}</section>
+        <section class="sheet"><h3>Recent results</h3>${rows ? `<ul class="weak">${rows}</ul>` : '<p class="small mute">No finished attempts yet.</p>'}</section>
+      </div>`;
+    const opts = () => ({ hideTimer: !!view.querySelector('input[name=hide]:checked'), fullscreen: !!view.querySelector('input[name=fs]:checked'), breakOn: !!view.querySelector('input[name=brk]:checked') });
+    view.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.mock) App.startMock(b.dataset.mock, opts());
+      if (b.dataset.savemock) saveConfig(b.dataset.savemock, opts(), KIND[b.dataset.savemock]);
+      if (b.dataset.view) App.go('results', { id: b.dataset.view });
+      if (b.dataset.retake) { const a = App.data.attempts.find(x => x.id === b.dataset.retake); if (a) App.retakeMissed(a); }
+    });
+    savedHandlers(view);
+  };
+
+  // ---------------------------------------------------------------- Mistake review view
+  App.views.review = function (view) {
+    const today = util.dayKey(), live = new Set(App.data.questions.filter(q => !q.reported).map(q => q.id));
+    const stats = [...App.data.stats.values()].filter(x => live.has(x.id)), box = srs.boxCounts(stats, today), due = App.dueIds();
+    const ahead = Array.from({ length: 7 }, (_, i) => { const d = util.addDays(today, i + 1); return { d, n: stats.filter(x => x.box && x.due === d).length }; });
+    const dueMods = new Map(); for (const id of due) { const q = App.qById(id); if (q) dueMods.set(q.module, (dueMods.get(q.module) || 0) + 1); }
+    view.innerHTML = `
+      <div class="page-h"><h2>Mistake review</h2><p>Questions you missed or guessed come back tomorrow, then after 3, 7 and 14 days each time you get them right. Guessed-right answers come back too.</p></div>
+      <div class="cols">
+        <section class="sheet"><span class="lbl">Due today</span><p class="big num">${due.length}</p>
+          <div class="row">${seg('rn', [['10', '10'], ['20', '20'], ['all', 'All due']], due.length > 20 ? '20' : 'all')}</div>
+          <div class="acts"><button class="go" data-start ${due.length ? '' : 'disabled'}>Start review</button></div>
+          ${due.length ? '' : '<p class="note">Nothing due today. Missed and guessed questions from drills and mocks land here.</p>'}
+          ${dueMods.size ? `<p class="small mute">Due by module: ${[...dueMods].map(([m, n]) => `<span class="chip">${esc(m)} · ${n}</span>`).join(' ')}</p>` : ''}</section>
+        <section class="sheet"><h3>Leitner boxes</h3>
+          <table class="wt"><thead><tr><th>Box</th><th>Comes back after</th><th class="r">Questions</th></tr></thead><tbody>
+          ${config.LEITNER_DAYS.map((d, i) => `<tr><td>${i + 1}</td><td>${d} day${d === 1 ? '' : 's'}</td><td class="r">${box[i + 1] || 0}</td></tr>`).join('')}</tbody></table>
+          <p class="small mute">Next 7 days: ${ahead.map(a => `${new Date(util.parseDay(a.d)).toLocaleDateString(undefined, { weekday: 'short' })} ${a.n}`).join(' · ')}</p></section>
+      </div>`;
+    view.addEventListener('click', e => {
+      if (!e.target.closest('[data-start]')) return;
+      const n = val(view, 'rn'), ids = n === 'all' ? due : due.slice(0, Number(n));
+      const qs = ids.map(App.qById).filter(Boolean);
+      if (!qs.length) return;
+      App.newSession({ kind: 'review', title: `Mistake review · ${qs.length} due`, view: 'booklet', reveal: 'each', timed: false, parts: [{ from: 0, to: qs.length, totalMs: null }], questions: qs, config: {} });
+    });
+  };
+})();

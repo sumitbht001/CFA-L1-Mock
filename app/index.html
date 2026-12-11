@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CFA L1 Mock</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="in row1">
+    <div><h1>CFA L1 Mock</h1><p class="sub">Level I practice booklet and mock exams</p></div>
+    <nav class="tabs" aria-label="Sections">
+      <button type="button" data-route="dashboard">Dashboard</button>
+      <button type="button" data-route="drill">Drill</button>
+      <button type="button" data-route="mocks">Mocks</button>
+      <button type="button" data-route="review">Review<span class="badge" id="dueBadge" hidden></span></button>
+      <button type="button" data-route="bank">Bank</button>
+      <button type="button" data-route="import">Import</button>
+      <button type="button" data-route="settings">Settings</button>
+    </nav>
+  </div>
+</header>
+<main id="view"><p class="mute">Opening your booklet…</p></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="js/core/util.js"></script>
+<script src="js/core/config.js"></script>
+<script src="js/core/parser.js"></script>
+<script src="js/core/srs.js"></script>
+<script src="js/core/assemble.js"></script>
+<script src="js/core/scoring.js"></script>
+<script src="js/core/timer.js"></script>
+<script src="js/core/backup.js"></script>
+<script src="js/core/db.js"></script>
+<script src="js/core/samples.js"></script>
+<script src="js/core/prompt.js"></script>
+<script src="js/ui/app.js"></script>
+<script src="js/ui/render.js"></script>
+<script src="js/ui/dashboard.js"></script>
+<script src="js/ui/practice.js"></script>
+<script src="js/ui/session.js"></script>
+<script src="js/ui/results.js"></script>
+<script src="js/ui/bank.js"></script>
+<script src="js/ui/importer.js"></script>
+<script src="js/ui/settings.js"></script>
+<script src="js/ui/start.js"></script>
+</body>
+</html>
