@@ -38,9 +38,10 @@ Uninstalling or reinstalling does not delete either folder. The installed and po
 
 1. Raise `"version"` in `package.json` and `package-lock.json` (for example `1.1.0` to `1.1.1`).
 2. Write `RELEASE_NOTES.md`: it becomes the text of the release page.
-3. Commit, then tag and push: `git tag v1.1.1` and `git push origin main --tags`.
+3. Commit and push to `main`.
+4. On GitHub, open **Releases → Draft a new release**. Under **Choose a tag**, type `v1.1.1` and pick **Create new tag on publish** (target `main`), then **Publish release**. The description can stay empty. Pushing the tag from a terminal works too: `git tag v1.1.1`, then `git push origin v1.1.1`.
 
-The **Release** workflow then runs on Windows: unit tests, a check that the tag matches the version, the build, and the click-through test against the built app. If all pass, it publishes both exes to a new release. Its screenshots are attached to the workflow run. **Actions → Release → Run workflow** builds the exes without publishing them.
+The new tag starts the **Release** workflow on Windows: unit tests, a check that the tag matches the version, the build, and the click-through test against the built app. If all pass, it attaches both exes to the release and fills in its text from `RELEASE_NOTES.md`. Its screenshots are attached to the workflow run. **Actions → Release → Run workflow** builds the exes without publishing them.
 
 The **CI** workflow runs the unit tests on every push.
 
