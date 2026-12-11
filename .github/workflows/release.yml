@@ -1,0 +1,76 @@
+# Builds the Windows installer and portable exe on a real Windows machine, clicks through the app,
+# and attaches both exes to a GitHub Release when a version tag (v1.2.3) is pushed.
+# Started by hand (Actions tab -> Release -> Run workflow), it builds and tests without releasing;
+# the exes are then under the run's Artifacts.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Check the tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          want="v$(node -p "require('./package.json').version")"
+          [ "$want" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME does not match package.json ($want)"; exit 1; }
+
+      - name: Build installer and portable exe
+        run: npx electron-builder --win nsis portable --x64 --publish never
+
+      - name: Click through the packaged app
+        shell: bash
+        env:
+          E2E_OUT: ${{ runner.temp }}/e2e
+        run: |
+          npm i --no-save playwright@1.63.0
+          node test/e2e/clickthrough.js "dist/win-unpacked/CFA L1 Mock.exe"
+
+      - name: Keep the click-through screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clickthrough-screens
+          path: ${{ runner.temp }}/e2e
+          if-no-files-found: ignore
+
+      - name: Keep the exes (manual runs)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: CFA-L1-Mock-windows
+          path: |
+            dist/CFA-L1-Mock-Setup-*.exe
+            dist/CFA-L1-Mock-Portable-*.exe
+
+      - name: Publish the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: CFA L1 Mock ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
+          files: |
+            dist/CFA-L1-Mock-Setup-*.exe
+            dist/CFA-L1-Mock-Portable-*.exe
