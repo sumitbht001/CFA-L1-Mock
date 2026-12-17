@@ -57,7 +57,7 @@
       const chapters = s.tree.map(c => `<option value="${esc(c.code)}" ${F.chapter === c.code ? 'selected' : ''}>${esc(c.code + ' ' + c.name)}</option>`).join('');
       const whyOpts = [['all', 'Any reason'], ['untagged', 'Not tagged yet']].concat(config.WHY.map(w => [w.code, w.label]));
       view.innerHTML = `
-        <div class="page-h"><h2>Mistake log</h2><p>Every question you have missed, newest first. Say why you missed each one, and your patterns show up: the fix for a Concept miss is different from the fix for a Calc slip.</p></div>
+        <div class="page-h"><h2>Mistake log</h2><p>Every question you missed, newest first. Say why you missed each one and your patterns show up.</p></div>
         <div class="cols">
           <section class="sheet"><h3>Why I miss</h3><div class="row">${App.ui.seg('mper', [['28', 'Last 4 weeks'], ['0', 'All time']], String(F.period))}</div><div id="mix">${mixHTML()}</div></section>
           <section class="sheet"><h3>Drill these mistakes</h3>

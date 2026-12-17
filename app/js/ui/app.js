@@ -110,6 +110,11 @@
   App.refreshBadges = function () {
     const n = App.dueIds().length, b = $('#dueBadge');
     if (b) { b.textContent = n; b.hidden = !n; }
+    const se = $('#sideExam'), st = App.data && App.data.settings;
+    if (se && st && st.examDate) {
+      const left = Math.max(0, util.daysBetween(util.dayKey(), st.examDate));
+      se.innerHTML = `<b class="num">${left}</b><span>day${left === 1 ? '' : 's'} to the exam</span>`; se.hidden = false;
+    }
     if (api) api.setDueCount(n);
   };
   App.applyTheme = function (t) {
@@ -122,7 +127,9 @@
   App.go = function (route, params) {
     if (App.cleanup) { try { App.cleanup(); } catch (e) { console.error(e); } App.cleanup = null; }
     App.route = route; App.params = params || {};
+    document.body.dataset.route = route;
     $$('.tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.route === route ? 'page' : 'false'));
+    if (App.data && App.data.settings) App.refreshBadges();
     // A fresh container per screen, so event listeners never pile up across screens.
     const old = $('#view'), view = old.cloneNode(false);
     old.replaceWith(view);

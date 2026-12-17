@@ -161,8 +161,8 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   // ---------------------------------------------------------------- 5. dashboard
   await win.waitForTimeout(400);
   await shot(win, '10-dashboard', true);
-  const dash = await win.evaluate(() => ({ streak: document.querySelectorAll('.strip > div')[2].textContent.replace(/\s+/g, ' '), today: document.querySelectorAll('.strip > div')[3].textContent.replace(/\s+/g, ' '), ready: document.querySelectorAll('.strip > div')[4].textContent.replace(/\s+/g, ' '), cells: document.querySelectorAll('.hc[data-drill]').length, scored: [...document.querySelectorAll('.hc[data-drill]')].filter(c => /%/.test(c.textContent)).length, due: document.querySelectorAll('.strip > div')[1].textContent.replace(/\s+/g, ' ') }));
-  check('dashboard: heatmap, streak, today, due and readiness render', dash.cells === 41 && dash.scored > 0 && /1 day/.test(dash.streak), JSON.stringify(dash));
+  const dash = await win.evaluate(() => { const stat = k => document.querySelector(`.tiles [data-stat=${k}]`).textContent.replace(/\s+/g, ' '); return { streak: stat('streak'), mock: stat('mock'), ready: stat('ready'), cells: document.querySelectorAll('.hc[data-drill]').length, scored: [...document.querySelectorAll('.hc[data-drill]')].filter(c => /%/.test(c.textContent)).length, due: stat('due') }; });
+  check('dashboard: heatmap, streak, last mock, due and readiness render', dash.cells === 41 && dash.scored > 0 && /1 day/.test(dash.streak), JSON.stringify(dash));
 
   // ---------------------------------------------------------------- 6. resume after closing the app
   await win.click('.tabs button[data-route=drill]');
@@ -200,6 +200,8 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
 
   // ---------------------------------------------------------------- 8. module tree: rename retags questions
   await win.click('.tabs button[data-route=settings]');
+  check('settings: topic weights and module tree start folded', await win.evaluate(() => !document.querySelector('#topicsBox').open && !document.querySelector('#treeBox').open));
+  await win.click('#treeBox > summary');
   const inp = win.locator('#treeEd input[data-mf=code][value="1.0.2"]');
   await inp.fill('1.0.2x');
   await win.click('[data-savetree]');
@@ -392,9 +394,11 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   await win.click('.tabs button[data-route=dashboard]');
   check('dashboard: formula speed card', /Formula speed/.test(await win.textContent('#view')) && /formulas drilled/.test(await win.textContent('#view')));
   await win.setViewportSize({ width: 1100, height: 760 });
-  const tops = await win.evaluate(() => [...document.querySelectorAll('.tabs button')].map(b => Math.round(b.getBoundingClientRect().top)));
-  check('header: nine tabs on one row at 1100 px', tops.length === 9 && new Set(tops).size === 1, tops.join(','));
+  const rail = await win.evaluate(() => { const bs = [...document.querySelectorAll('.tabs button')], side = document.querySelector('.top').getBoundingClientRect(); return { n: bs.length, w: Math.round(side.width), inView: bs.every(b => { const r = b.getBoundingClientRect(); return r.width > 30 && r.top >= 0 && r.bottom <= innerHeight; }) }; });
+  check('sidebar: folds to icons at 1100 px, all nine sections in view', rail.n === 9 && rail.w <= 80 && rail.inView, JSON.stringify(rail));
   await win.setViewportSize({ width: 1320, height: 860 });
+  const full = await win.evaluate(() => { const bs = [...document.querySelectorAll('.tabs button')]; return { w: Math.round(document.querySelector('.top').getBoundingClientRect().width), labels: bs.every(b => b.querySelector('.nl').getBoundingClientRect().width > 20), inView: bs.every(b => b.getBoundingClientRect().bottom <= innerHeight), cur: document.querySelector('.tabs [aria-current=page]').dataset.route }; });
+  check('sidebar: names shown at 1320 px, all in view, current screen marked', full.w >= 200 && full.labels && full.inView && full.cur === 'dashboard', JSON.stringify(full));
 
   // ---------------------------------------------------------------- single instance
   const second = spawn(EXE, (APPDIR ? [APPDIR] : []).concat(['--no-sandbox']), { env, stdio: 'ignore' });

@@ -41,6 +41,14 @@ The **Formulas** tab holds the Finance Formula Bench: 162 formulas (129 for Leve
 - Saved inputs, the workbench and drill results are in the database, so backups and restores include them.
 - **Updating the formulas** from a newer Formula Bench file: `node scripts/import-formula-bench.js "Finance_Formula_Bench.html"`, then `npm test`. The script copies only the formula data, and refuses it if it reaches for the network, the page or storage.
 
+## The 1.3 look
+
+- **Glass and coral:** frosted panels over soft coral light, in light and dark. Turning off Windows **Transparency effects** gives solid panels.
+- **Sidebar:** sections are grouped (Study, Fix mistakes, Questions), with Settings at the foot and the days to your exam under it. In a small window the sidebar folds to icons; hover for names.
+- **Home** opens on today: days to the exam, what is due, one clear next step, and a ring for your daily goal. Below it are four tiles (due, streak, last mock, readiness), the heatmap with what to focus on next, and progress charts behind tabs.
+- **Settings:** topic weights and the module tree are folded away until you open them.
+- **Questions and mocks keep the printed booklet look:** white paper, pencil bubbles and the navigator, unchanged.
+
 ## Sharing questions
 
 - **Bank → Share these questions…** saves the questions in the current filter as a `.jsonl` file. It holds questions only: no answers you gave, notes, flags or progress.

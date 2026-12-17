@@ -10,7 +10,7 @@
     const s = App.settings(), want = params && params.module ? params.module : '';
     let preview = null, remap = {};
     view.innerHTML = `
-      <div class="page-h"><h2>Import questions</h2><p>Paste JSON Lines (one question per line). Code fences, numbering, stray text and JSON arrays are fine. You see a preview before anything is saved.</p></div>
+      <div class="page-h"><h2>Import questions</h2><p>Paste questions as JSON Lines, one a line. You see a preview before anything is saved.</p></div>
       <div class="cols">
         <section class="sheet">
           <label class="lbl" for="paste">Paste here</label>

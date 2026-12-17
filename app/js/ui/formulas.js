@@ -119,7 +119,7 @@
     const lvlBtns = fx.LEVELS.map(([v, l], i) => `<button type="button" data-lvl="${v}" aria-pressed="${S.lvl === v}" title="${esc(l)} (${i + 1})">${esc(l)}</button>`).join('');
     const cats = [['all', 'All categories']].concat(Object.entries(fx.CAT)).map(([k, v]) => `<option value="${esc(k)}" ${S.cat === k ? 'selected' : ''}>${esc(v)}</option>`).join('');
     view.innerHTML = `
-      <div class="page-h"><h2>Formulas</h2><p>Every formula with a live calculator, its BA II Plus keystrokes and a ready Excel block. Speed-drill them to exam pace, stack blocks on a workbench, and check FCFF and FCFE every way round.</p>
+      <div class="page-h"><h2>Formulas</h2><p>A live calculator, BA II Plus keystrokes and an Excel block for every formula.</p>
         <div class="acts"><div class="fx-modes" role="tablist" aria-label="Formula tools">
           <button type="button" role="tab" data-v="form">Formulas</button><button type="button" role="tab" data-v="drill">Speed drill<span class="badge" id="fxdue" hidden></span></button><button type="button" role="tab" data-v="bench">Workbench<span class="badge" id="fxbn"></span></button><button type="button" role="tab" data-v="recon">Reconciler</button></div>
           <button type="button" class="btn sm ghost" data-keys title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button></div></div>

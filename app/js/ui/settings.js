@@ -9,7 +9,7 @@
     const topicsWithTree = s.topics.filter(t => s.tree.some(c => c.topic === t.code));
     const studiedSel = t => `<label>${esc(t.code)} ${esc(t.name)} studied up to<select data-studied="${esc(t.code)}"><option value="">Everything</option>${config.chapters(s.tree, t.code).map(c => `<optgroup label="${esc(c.code + ' ' + c.name)}">${c.modules.map(m => `<option value="${esc(m.code)}" ${s.studied[t.code] === m.code ? 'selected' : ''}>${esc(m.code + ' ' + m.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
     view.innerHTML = `
-      <div class="page-h"><h2>Settings</h2><p>Changes save as you make them, except the topic table and the module tree, which have their own Save buttons.</p></div>
+      <div class="page-h"><h2>Settings</h2><p>Changes save as you make them. The topic table and module tree have their own Save buttons.</p></div>
       <div class="cols">
         <section class="sheet"><h3>Exam and study</h3><div class="form">
           <div class="two"><label>Exam date<input type="date" id="examDate" value="${esc(s.examDate)}"></label>
@@ -27,15 +27,6 @@
           <div class="row">${App.ui.chk('login', '1', 'Open CFA L1 Mock minimised when I sign in to Windows', !!s.openAtLogin, api ? '' : 'disabled')}</div>
           <p class="note">The reminder fires while the app is open (minimised is fine). Opening it at sign-in keeps the reminder working without you starting it.</p></div></section>
       </div>
-      <section class="sheet"><h3>Topics and exam weights</h3>
-        <p class="small ${s.weightsVerified ? '' : 'warn-t'}">${s.weightsVerified ? 'You marked these weights as checked.' : '<b>Unverified.</b> CFA Institute\'s official 2027 Level I weights could not be confirmed when this app was built. These defaults come from your list; check them against cfainstitute.org and edit.'}</p>
-        <table class="wt" id="wt"><thead><tr><th>Active</th><th>Code</th><th>Topic</th><th class="r">Low %</th><th class="r">High %</th><th class="r">Mock share</th><th>Chapters</th></tr></thead><tbody>
-        ${s.topics.map((t, i) => `<tr data-t="${i}"><td><label class="chk"><input type="checkbox" data-active ${t.active ? 'checked' : ''} aria-label="${esc(t.name)} active"><span class="box">✓</span></label></td><td><b>${esc(t.code)}</b></td><td>${esc(t.name)}</td><td class="r"><input type="number" data-lo min="0" max="100" step="0.5" value="${t.lo}" aria-label="${esc(t.code)} low"></td><td class="r"><input type="number" data-hi min="0" max="100" step="0.5" value="${t.hi}" aria-label="${esc(t.code)} high"></td><td class="r" data-share></td><td class="small mute">${s.tree.filter(c => c.topic === t.code).length || 'none yet'}</td></tr>`).join('')}</tbody></table>
-        <div class="row">${App.ui.chk('wVerified', '1', 'I have checked these weights against CFA Institute', s.weightsVerified)}</div>
-        <p class="note">Mock share uses each range's midpoint, normalised to 100%. Inactive topics show "coming soon"; switch one on once its chapters are in the module tree. The full mock unlocks when all ten are active.</p>
-        <div class="acts"><button class="btn solid" data-savetopics>Save topics</button><button class="btn ghost" data-resettopics>Restore default weights</button></div></section>
-      <section class="sheet"><h3>Module tree</h3><p class="small">Rename, add, reorder or remove chapters and modules. Renaming a module code retags its questions. A module that still has questions cannot be removed.</p>
-        <div id="treeEd"></div><div class="acts"><button class="btn solid" data-savetree>Save module tree</button><button class="btn ghost" data-undotree>Undo changes</button></div></section>
       <div class="cols">
         <section class="sheet"><h3>Backups</h3>
           <p class="small">Automatic backups after every import and once a day, keeping the last 30, in <b id="bdir">${esc(info.backupDir || 'Documents\\CFA L1 Mock\\backups')}</b>.</p>
@@ -48,7 +39,16 @@
           <div class="acts"><button class="btn warn solid" data-wipe>Wipe everything</button></div>
           <p class="note">Deletes every question, attempt and setting. You will be asked to type WIPE.</p>
           <h3>About</h3><p class="small">CFA L1 Mock ${esc(info.version || '')}. Works fully offline.<br>Your data lives in <b>${esc(info.userData || '%APPDATA%\\CFA L1 Mock')}</b>; uninstalling or reinstalling does not delete it or the backups.</p></section>
-      </div>`;
+      </div>
+      <details class="sheet fold" id="topicsBox"><summary><h3>Topics and exam weights</h3><span class="small mute">Which topics are on, and their exam weights</span></summary>
+        <p class="small ${s.weightsVerified ? '' : 'warn-t'}">${s.weightsVerified ? 'You marked these weights as checked.' : '<b>Unverified.</b> CFA Institute\'s official 2027 Level I weights could not be confirmed when this app was built. These defaults come from your list; check them against cfainstitute.org and edit.'}</p>
+        <table class="wt" id="wt"><thead><tr><th>Active</th><th>Code</th><th>Topic</th><th class="r">Low %</th><th class="r">High %</th><th class="r">Mock share</th><th>Chapters</th></tr></thead><tbody>
+        ${s.topics.map((t, i) => `<tr data-t="${i}"><td><label class="chk"><input type="checkbox" data-active ${t.active ? 'checked' : ''} aria-label="${esc(t.name)} active"><span class="box">✓</span></label></td><td><b>${esc(t.code)}</b></td><td>${esc(t.name)}</td><td class="r"><input type="number" data-lo min="0" max="100" step="0.5" value="${t.lo}" aria-label="${esc(t.code)} low"></td><td class="r"><input type="number" data-hi min="0" max="100" step="0.5" value="${t.hi}" aria-label="${esc(t.code)} high"></td><td class="r" data-share></td><td class="small mute">${s.tree.filter(c => c.topic === t.code).length || 'none yet'}</td></tr>`).join('')}</tbody></table>
+        <div class="row">${App.ui.chk('wVerified', '1', 'I have checked these weights against CFA Institute', s.weightsVerified)}</div>
+        <p class="note">Mock share uses each range's midpoint, normalised to 100%. Inactive topics show "coming soon"; switch one on once its chapters are in the module tree. The full mock unlocks when all ten are active.</p>
+        <div class="acts"><button class="btn solid" data-savetopics>Save topics</button><button class="btn ghost" data-resettopics>Restore default weights</button></div></details>
+      <details class="sheet fold" id="treeBox"><summary><h3>Module tree</h3><span class="small mute">Chapters and modules for each topic</span></summary><p class="small">Rename, add, reorder or remove chapters and modules. Renaming a module code retags its questions. A module that still has questions cannot be removed.</p>
+        <div id="treeEd"></div><div class="acts"><button class="btn solid" data-savetree>Save module tree</button><button class="btn ghost" data-undotree>Undo changes</button></div></details>`;
     const $ = sel => view.querySelector(sel);
 
     // ---- simple fields save on change

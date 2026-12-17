@@ -22,7 +22,7 @@
 
     view.innerHTML = `
       <div class="page-h"><h2>${esc(att.title)}</h2><p>${esc(kind)} · ${esc(new Date(att.created).toLocaleString())}${att.autoSubmitted ? ' · time ran out and it was submitted automatically' : ''}</p>
-        <div class="acts"><button class="btn" data-copy>Copy booklet</button>${sc.misses.length ? `<button class="btn" data-retake>Retake only the ${sc.misses.length} I missed</button>` : ''}<button class="btn solid" data-go="dashboard">Dashboard</button></div></div>
+        <div class="acts"><button class="btn" data-copy>Copy booklet</button>${sc.misses.length ? `<button class="btn" data-retake>Retake only the ${sc.misses.length} I missed</button>` : ''}<button class="btn solid" data-go="dashboard">Home</button></div></div>
       <section class="score"><div class="big num">${Math.round(sc.pct)}<span>%</span></div>
         <div><h3>${sc.correct} of ${sc.total} right ${sc.pct >= T ? `<span class="chip blue">at or above the ${T}% practice target</span>` : `<span class="chip coral">below the ${T}% practice target</span>`}</h3>
           <div class="facts">

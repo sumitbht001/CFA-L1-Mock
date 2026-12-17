@@ -139,8 +139,8 @@
     const modList = chs.map(c => `<fieldset><legend>${esc(c.code)} ${esc(c.name)}</legend><div class="row">${c.modules.map(m => chk('mod', m.code, `${esc(m.code)} <span class="mute small">${esc(m.name)} · ${counts.get(m.code) || 0}${studied.has(m.code) ? '' : ' · not studied'}</span>`, pre && pre.has(m.code))).join('')}</div></fieldset>`).join('');
     const t = s.timer;
     view.innerHTML = `
-      <div class="page-h"><h2>Drill</h2><p>Practise by chapter, by module, or a chapter mix that covers the recap lectures. Answers as you go or at the end.</p></div>
-      <div class="cols-side">
+      <div class="page-h"><h2>Drill</h2><p>Pick chapters or modules, set the count, and go.</p></div>
+      <div class="cols-side wide">
         <form class="sheet" id="drillForm">
           <fieldset><legend>What to drill</legend>${seg('scope', [['chapters', 'Chapters'], ['modules', 'Modules'], ['mix', 'Chapter mix']], pre ? 'modules' : 'chapters')}
             <p class="note" id="mixNote" hidden>Chapter mix spreads questions across every module of the chapters you pick: use it for the recap lectures.</p>
@@ -213,7 +213,7 @@
     const recent = App.data.attempts.filter(a => a.finished).slice(0, 12);
     const rows = recent.map(a => { const sc = scoring.scoreAttempt(a, s.tree); return `<li><div><b>${esc(a.title)}</b><div class="small mute">${esc(new Date(a.created).toLocaleString())} · ${sc.correct}/${sc.total}${a.autoSubmitted ? ' · time ran out' : ''}</div></div><span class="chip ${sc.pct >= 70 ? 'blue' : 'coral'}">${Math.round(sc.pct)}%</span><span class="acts"><button class="btn sm" data-view="${esc(a.id)}">Results</button>${sc.misses.length ? `<button class="btn sm ghost" data-retake="${esc(a.id)}">Retake ${sc.misses.length} missed</button>` : ''}</span></li>`; }).join('');
     view.innerHTML = `
-      <div class="page-h"><h2>Mock exams</h2><p>Exam conditions: one question per screen, a navigator, flags and a countdown. Mocks use modules up to your studied-up-to marker (${esc(marker)}): ${pool} question${pool === 1 ? '' : 's'} available.</p></div>
+      <div class="page-h"><h2>Mock exams</h2><p>Exam conditions: one question per screen, a navigator and a countdown. ${pool} question${pool === 1 ? '' : 's'} available, up to ${esc(marker)}.</p></div>
       <div class="cols3">
         ${card('quant', 'Quant mock', `${M.quant.n} questions in ${M.quant.minutes} minutes, spread across your studied chapters by module count.`)}
         ${card('long', 'Long Quant mock', `${M.long.n} questions in ${util.fmtClock(M.long.minutes * 60000)}, spread the same way.`)}
@@ -246,7 +246,7 @@
     const ahead = Array.from({ length: 7 }, (_, i) => { const d = util.addDays(today, i + 1); return { d, n: stats.filter(x => x.box && x.due === d).length }; });
     const dueMods = new Map(); for (const id of due) { const q = App.qById(id); if (q) dueMods.set(q.module, (dueMods.get(q.module) || 0) + 1); }
     view.innerHTML = `
-      <div class="page-h"><h2>Mistake review</h2><p>Questions you missed or guessed come back tomorrow, then after 3, 7 and 14 days each time you get them right. Guessed-right answers come back too.</p></div>
+      <div class="page-h"><h2>Mistake review</h2><p>Missed and guessed questions come back tomorrow, then after 3, 7 and 14 days while you keep getting them right.</p></div>
       <div class="cols">
         <section class="sheet"><span class="lbl">Due today</span><p class="big num">${due.length}</p>
           <div class="row">${seg('rn', [['10', '10'], ['20', '20'], ['all', 'All due']], due.length > 20 ? '20' : 'all')}</div>
