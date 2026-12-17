@@ -29,6 +29,18 @@ Uninstalling or reinstalling does not delete either folder. The installed and po
 - **Mistakes tab:** every missed question, filterable by reason, chapter and whether it is fixed yet, with **Drill these mistakes**. A miss counts as fixed once you get that question right later.
 - **Dashboard:** "Why I miss, last 4 weeks" shows the mix of reasons.
 
+## Formulas (1.2)
+
+The **Formulas** tab holds the Finance Formula Bench: 162 formulas (129 for Level I, in curriculum order under the exam's topics).
+
+- **Each formula** has a live calculator, its **BA II Plus** keystrokes step by step, a ready **Excel** block (cell references or named ranges; copy it and paste into A1), and notes on the trap to avoid.
+- **Speed drill:** fresh numbers for one formula at a time against the 90-second pace. Each formula keeps its own review schedule: a miss comes back tomorrow, a fast right answer moves it up a box. Drill the current list, the ones due, or the formulas behind your mistakes.
+- **Workbench:** stack several Excel blocks and copy them as one sheet. **Reconciler:** every FCFF and FCFE route from one set of numbers, with the mismatch pointed out.
+- **Linked to your questions:** solutions show chips for the formulas a question uses; a chip opens a small calculator (never during a mock). **Practise questions** on a formula drills the questions that use it. Calc misses in the Mistakes tab show their formulas, with **Speed-drill their formulas**. The dashboard has a **Formula speed** card.
+- Quant questions link by module. For other topics, add `"formulas": ["id"]` to a question's import line (Ask Claude prompts already ask for it). Each formula's id is at the foot of its Notes tab.
+- Saved inputs, the workbench and drill results are in the database, so backups and restores include them.
+- **Updating the formulas** from a newer Formula Bench file: `node scripts/import-formula-bench.js "Finance_Formula_Bench.html"`, then `npm test`. The script copies only the formula data, and refuses it if it reaches for the network, the page or storage.
+
 ## Sharing questions
 
 - **Bank → Share these questions…** saves the questions in the current filter as a `.jsonl` file. It holds questions only: no answers you gave, notes, flags or progress.

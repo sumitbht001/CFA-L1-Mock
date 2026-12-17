@@ -2,6 +2,8 @@
 // dashboard, resume after reopening, full-mock break, module rename, single instance.
 // 1.1: logo, tagging misses (results and in a drill), the mistake log and its drill, strike-out in drills and
 // mocks (surviving moves, the review screen and a restart), question packs out and into a fresh data folder.
+// 1.2: the Formulas tab (calculator, Excel copy, BA steps, workbench, speed drill, reconciler) and its links
+// with questions (formula chips on solutions, the popup, practising a formula's questions, mistakes, dashboard).
 // Optional; needs Playwright (npm i -D playwright). It uses its own data folder, never your real data.
 // Usage: node test/e2e/clickthrough.js "<path to CFA L1 Mock.exe or electron>" [appDir when using plain electron]
 const { _electron } = require('playwright');
@@ -298,6 +300,101 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   await win.waitForSelector('#pv .sum');
   const sumDup = await win.textContent('#pv .sum');
   check('pack: opening it again here finds only duplicates', new RegExp(`^0readytosave${nShare}duplicates?`).test(sumDup.replace(/\s+/g, '')), sumDup.replace(/\s+/g, ' '));
+
+  // ---------------------------------------------------------------- 11. 1.2 Formulas
+  const clip = () => app.evaluate(({ clipboard }) => clipboard.readText());
+  const toastHas = re => win.waitForFunction(r => [...document.querySelectorAll('#toast div')].some(d => new RegExp(r).test(d.textContent)), re.source, { timeout: 8000 }).then(() => true, () => false);
+  await win.click('.tabs button[data-route=formulas]');
+  await win.waitForSelector('.fx-detail');
+  check('formulas: tab opens on PV of an annuity, 772.17', /772\.17/.test(await win.textContent('#fxres')) && /PV of an annuity/.test(await win.textContent('.fx-detail h3')));
+  check('formulas: Level I list in curriculum order', /129 of 162/.test(await win.textContent('#fxcnt')) && /Quantitative Methods/.test(await win.textContent('.fx-grp')), await win.textContent('#fxcnt'));
+  await win.fill('#fxq', 'bond price');
+  await win.click('[data-open="bond-price"]');
+  await win.waitForFunction(() => /Bond price/.test(document.querySelector('.fx-detail h3').textContent));
+  const px0 = await win.textContent('#fxres');
+  await win.fill('#fxins input >> nth=0', '2000');
+  const px1 = await win.textContent('#fxres');
+  check('formulas: changing an input recomputes', px0 !== px1, `${px0.replace(/\s+/g, ' ')} -> ${px1.replace(/\s+/g, ' ')}`);
+  await win.waitForTimeout(600);
+  const fxSaved = await win.evaluate(async () => { const v = (await window.CFA.db.getKV('formulaBench')) || {}; return v.vals && v.vals['bond-price']; });
+  check('formulas: inputs saved to the database', fxSaved && Object.values(fxSaved).includes('2000'), JSON.stringify(fxSaved));
+  await win.click('.fx-tabs [data-t=xl]');
+  await win.click('[data-cpb]');
+  await win.waitForTimeout(300);
+  const blk = await clip();
+  check('formulas: Excel block copied with labels, tabs and formulas', /^Bond price\n/.test(blk) && blk.includes('\t2000') && /\t=/.test(blk), blk.split('\n').slice(0, 3).join(' | '));
+  await win.click('.fx-tabs [data-t=ba]');
+  check('formulas: BA II Plus steps listed', (await win.locator('#fxba li').count()) >= 4);
+  await win.locator('.fx-detail h3').click();
+  await win.keyboard.press('a');
+  check('formulas: A adds to the workbench', await toastHas(/workbench/));
+  await win.click('.fx-modes [data-v=bench]');
+  const nb = await win.locator('.fx-bchip').count();
+  await win.click('[data-copyall]');
+  await win.waitForTimeout(300);
+  const sheet = await clip();
+  check('formulas: workbench copies every block as one sheet', nb >= 1 && sheet.split('\n\n').length === nb, `${nb} chips, ${sheet.split('\n\n').length} blocks`);
+  await win.fill('#fxq', '');
+  await win.click('.fx-modes [data-v=drill]');
+  await win.click('[data-dstart]');
+  await win.waitForSelector('#fxans');
+  await win.fill('#fxans', '987654321');
+  await win.keyboard.press('Enter');
+  await win.waitForSelector('.fx-verdict.no');
+  await shot(win, '20-formula-drill-miss');
+  await win.keyboard.press('Enter');
+  await win.waitForSelector('#fxans:not([disabled])');
+  const want = await win.evaluate(() => { const D = App.fxDrillState().cur, F = window.CFA.formulas; return String(F.toDisp(D.r[D.o], F.units(D.f)[D.o])); });
+  await win.fill('#fxans', want);
+  await win.click('[data-dcheck]');
+  await win.waitForSelector('.fx-verdict');
+  check('formulas: speed drill marks a right answer right', await win.locator('.fx-verdict.ok').count() === 1, want);
+  await win.click('[data-dnext]');
+  await win.waitForSelector('#fxans:not([disabled])');
+  await win.click('[data-dgive]');
+  await win.waitForSelector('.fx-verdict.no');
+  const fst = await win.evaluate(async () => Object.values((await window.CFA.db.getKV('formulaStats')) || {}));
+  const tries = fst.reduce((a, s) => a + s.n, 0), rights = fst.reduce((a, s) => a + s.ok, 0);
+  check('formulas: drill results saved, misses due tomorrow', tries === 3 && rights === 1 && fst.filter(s => s.box === 1).length >= 1, `${tries} tries, ${rights} right`);
+  await win.click('[data-dend]');
+  await win.click('.fx-modes [data-v=recon]');
+  check('formulas: reconciler agrees on the example', /All routes agree/.test(await win.textContent('#fxrout')));
+  await win.fill('#fxr-cfo', '900');
+  check('formulas: reconciler flags a mismatched CFO', /disagree/.test(await win.textContent('#fxrout')) && (await win.locator('.fx-route.bad').count()) > 0);
+  await win.fill('#fxr-cfo', '');
+  // A question's solution links to its formulas.
+  await win.click('.fx-modes [data-v=form]');
+  await win.fill('#fxq', 'PV of an annuity');
+  await win.click('[data-open="pv-annuity"]');
+  await win.click('[data-practise="pv-annuity"]');
+  await win.waitForSelector('.bar h2');
+  check('formulas: practise questions starts a drill on them', /Formula drill · PV of an annuity/.test(await win.textContent('.bar h2')) && (await win.evaluate(() => App.data.session.items.every(i => i.q.module === '1.0.6' || (i.q.formulas || []).includes('pv-annuity')))));
+  await win.click('#q0 label.opt:has(input[value="A"])');
+  await win.click('#q0 button[data-conf="sure"]');
+  await win.waitForSelector('#q0 .ex .fx-chip[data-fx="pv-annuity"]');
+  await win.locator('#q0 .ex .fx-chip').first().scrollIntoViewIfNeeded();
+  await shot(win, '21-solution-formula-chips');
+  await win.click('#q0 .ex .fx-chip[data-fx="pv-annuity"]');
+  await win.waitForSelector('#dlg[open] .fx-pop');
+  check('formulas: chip on a solution opens the calculator', /772\.17/.test(await win.textContent('#fxpres')));
+  await dlg(win, 'open');
+  await win.waitForSelector('.fx-detail');
+  check('formulas: popup opens the formula in the tab', (await route(win)) === 'formulas' && /PV of an annuity/.test(await win.textContent('.fx-detail h3')));
+  const blocked = await win.evaluate(async () => { document.body.classList.add('exam'); await App.openFormula('pv'); const open = !!document.querySelector('#dlg[open]'); document.body.classList.remove('exam'); return !open; });
+  check('formulas: popup stays closed during a mock', blocked);
+  await win.click('.tabs button[data-route=mistakes]');
+  await win.waitForSelector('.mlist, .empty');
+  if (await win.locator('[data-fxdrill]').count()) {
+    await win.click('[data-fxdrill]');
+    await win.waitForSelector('.fx-drill');
+    check('mistakes: speed-drill their formulas opens a drill on them', /Formulas from your mistakes/.test(await win.textContent('.fx-drill')));
+  } else check('mistakes: speed-drill their formulas offered', false, 'no button');
+  await win.click('.tabs button[data-route=dashboard]');
+  check('dashboard: formula speed card', /Formula speed/.test(await win.textContent('#view')) && /formulas drilled/.test(await win.textContent('#view')));
+  await win.setViewportSize({ width: 1100, height: 760 });
+  const tops = await win.evaluate(() => [...document.querySelectorAll('.tabs button')].map(b => Math.round(b.getBoundingClientRect().top)));
+  check('header: nine tabs on one row at 1100 px', tops.length === 9 && new Set(tops).size === 1, tops.join(','));
+  await win.setViewportSize({ width: 1320, height: 860 });
 
   // ---------------------------------------------------------------- single instance
   const second = spawn(EXE, (APPDIR ? [APPDIR] : []).concat(['--no-sandbox']), { env, stdio: 'ignore' });

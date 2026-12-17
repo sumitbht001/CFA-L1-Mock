@@ -25,6 +25,7 @@
   /** Which pane shows, and the speed-drill session; both survive moving around the app. */
   const V = { view: 'form' };
   const DR = { cur: null, timer: null, n: 0, ok: 0, secs: 0, missed: [], pool: 'list', ids: [], idsLabel: '' };
+  App.fxDrillState = () => DR; // read by the click-through test
 
   // ---------------------------------------------------------------- shared pieces
   const topicChip = f => esc(fx.grpLabel('t:' + f.tk, App.settings().topics));
@@ -189,7 +190,8 @@
               ${f.mod ? `<p class="small">2027 module: <b>${esc(f.mod)}</b>${f.unc ? '. The title fits, but the learning outcome could not be confirmed, so check it against your curriculum.' : ''}</p>` : ''}
               <p class="small"><b>In your booklet:</b> ${mods.length ? `used in ${mods.map(m => esc(App.moduleLabel(m))).join('; ')}. ` : ''}${qn ? `${qn} question${qn === 1 ? '' : 's'} in your bank use${qn === 1 ? 's' : ''} it.` : 'no questions in your bank use it yet.'} ${fluencyLine(f.id)}</p>
               ${rel ? `<div class="fx-links"><span class="lbl">Related</span>${rel}</div>` : ''}
-              ${hasBA ? '' : '<p class="note">No BA II Plus worksheet needed here: it is plain arithmetic on the keypad.</p>'}</div>
+              ${hasBA ? '' : '<p class="note">No BA II Plus worksheet needed here: it is plain arithmetic on the keypad.</p>'}
+              <p class="note">Id for question imports: <code>${esc(f.id)}</code></p></div>
           </div></div></article>`;
       updateCalc();
     }
