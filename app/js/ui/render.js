@@ -11,7 +11,8 @@
     const ok = ans === q.ans;
     const wrong = L3.filter(L => L !== q.ans && q.wrong && q.wrong[L]).map(L => `<p><b>Why not ${L}:</b> ${esc(q.wrong[L])}</p>`).join('');
     const keys = q.keys ? `<div class="keys"><span class="lbl">BA II Plus</span>${q.keys.split(/\s*→\s*/).filter(Boolean).map(k => `<kbd>${esc(k)}</kbd>`).join('<span class="ar">→</span>')}</div>` : '';
-    return `<p class="verdict ${ok ? 'ok' : 'no'}">${ok ? 'Correct.' : (ans ? 'Not quite.' : 'Left blank.') + ' The answer is ' + q.ans + '.'}${conf ? ` <span class="chip">${esc(CONF[conf])}</span>` : ''}</p><p>${esc(q.why)}</p>${keys}${wrong}`;
+    const fxl = App.formulaChips ? App.formulaChips(q) : '';
+    return `<p class="verdict ${ok ? 'ok' : 'no'}">${ok ? 'Correct.' : (ans ? 'Not quite.' : 'Left blank.') + ' The answer is ' + q.ans + '.'}${conf ? ` <span class="chip">${esc(CONF[conf])}</span>` : ''}</p><p>${esc(q.why)}</p>${keys}${fxl}${wrong}`;
   };
 
   /** Copy for Claude, my note, flag and report-wrong-key for a question still in the bank. */

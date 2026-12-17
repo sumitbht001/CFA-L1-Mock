@@ -3,7 +3,7 @@
    on the results page. */
 (function () {
   'use strict';
-  const { util, config, scoring } = window.CFA;
+  const { util, config, scoring, formulas: fx } = window.CFA;
   const App = window.App, esc = util.esc;
   const PAGE = 100;
   // Filters stay put while you move around the app.
@@ -11,7 +11,7 @@
 
   const ADVICE = {
     concept: 'Most of your tagged misses are <b>Concept</b>. Go back to the reading or the video for those modules before drilling more of them.',
-    calc: 'Most of your tagged misses are <b>Calc</b>. Slow down on the keystrokes: clear the worksheet first, check signs on PV and PMT, and write the setup before you press CPT.',
+    calc: 'Most of your tagged misses are <b>Calc</b>. Slow down on the keystrokes: clear the worksheet first, check signs on PV and PMT, and write the setup before you press CPT. Each Calc miss below shows the formulas behind it: open one for its keystrokes, or speed-drill them all from here.',
     misread: 'Most of your tagged misses are <b>Misread</b>. Read the last line of the question first, and watch for EXCEPT, NOT, LEAST and "most likely".',
     rushed: 'Most of your tagged misses are <b>Rushed</b>. Aim for 90 seconds a question; when one runs long, pick your best guess, flag it and move on.',
     careless: 'Most of your tagged misses are <b>Careless</b>. Before you move on, check that the bubble you filled matches the answer you worked out.'
@@ -45,13 +45,15 @@
         <div class="mm"><span class="chip">${esc(r.q.module)}</span>${r.misses > 1 ? `<span class="chip coral">missed ${r.misses}×</span>` : ''}${r.fixed ? '<span class="chip blue">right since</span>' : ''}${r.ans ? '' : '<span class="chip">left blank</span>'}${inBank ? '' : '<span class="chip soon">no longer in your bank</span>'}<span class="small mute">${esc(day)}</span></div>
         <p class="st">${esc(r.q.q.length > 220 ? r.q.q.slice(0, 220) + '…' : r.q.q)}</p>
         <div class="why"><span class="lbl">Why?</span>${config.WHY.map(w => `<button type="button" data-why="${w.code}" data-k="${k}" aria-pressed="${r.why === w.code}" title="${esc(w.hint)}">${esc(w.label)}</button>`).join('')}${tags.length ? `<span class="small mute">earlier: ${esc(tags.join(', '))}</span>` : ''}</div>
+        ${r.why === 'calc' && App.formulaChips ? App.formulaChips(r.q, 'Formulas behind it') : ''}
         <div class="acts"><button type="button" class="btn sm ghost" data-open="${k}">See the solution</button></div></li>`;
     }
 
-    let rows = [], list = [];
+    let rows = [], list = [], fxIds = [];
     function render() {
       rows = allRows(); list = filtered(rows);
       const live = list.filter(r => { const q = App.qById(r.qid); return q && !q.reported; });
+      fxIds = [...new Set(list.flatMap(r => fx.linksFor(r.q)))];
       const chapters = s.tree.map(c => `<option value="${esc(c.code)}" ${F.chapter === c.code ? 'selected' : ''}>${esc(c.code + ' ' + c.name)}</option>`).join('');
       const whyOpts = [['all', 'Any reason'], ['untagged', 'Not tagged yet']].concat(config.WHY.map(w => [w.code, w.label]));
       view.innerHTML = `
@@ -61,7 +63,7 @@
           <section class="sheet"><h3>Drill these mistakes</h3>
             <p class="small">${live.length} question${live.length === 1 ? '' : 's'} match the filters below${list.length > live.length ? ` (${list.length - live.length} not in your bank or reported)` : ''}. They come back mixed up, with worked solutions after each one.</p>
             <div class="row">${App.ui.seg('mcount', [['10', '10'], ['20', '20'], ['all', 'All']], F.count)}</div>
-            <div class="acts"><button class="go" data-drillmiss ${live.length ? '' : 'disabled'}>Start the drill</button></div></section>
+            <div class="acts"><button class="go" data-drillmiss ${live.length ? '' : 'disabled'}>Start the drill</button>${fxIds.length ? `<button class="btn" data-fxdrill title="Speed-drill the formulas these questions use">Speed-drill their ${fxIds.length} formula${fxIds.length === 1 ? '' : 's'}</button>` : ''}</div></section>
         </div>
         <section class="sheet">
           <div class="filters">
@@ -105,6 +107,7 @@
       if (b.dataset.open) { const r = list[Number(b.dataset.open)]; if (r) App.go('results', { id: r.attemptId, jump: r.idx }); return; }
       if (b.hasAttribute('data-more')) { F.shown += PAGE; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
       if (b.hasAttribute('data-drillmiss')) drill();
+      if (b.hasAttribute('data-fxdrill')) { const what = F.why === 'all' ? '' : F.why === 'untagged' ? ' (untagged)' : ` (${label(F.why)})`; App.go('formulas', { mode: 'drill', ids: fxIds, label: 'Formulas from your mistakes' + what }); }
     });
   };
 })();

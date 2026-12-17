@@ -24,6 +24,9 @@
     App.data.stats = new Map((await db.getAll('qstats')).map(s => [s.id, s]));
     App.data.attempts = (await db.getAll('attempts')).sort((a, b) => b.created - a.created);
     App.data.session = (await db.getKV('session')) || null;
+    // Formulas tab: saved inputs, workbench and reconciler (formulaBench), and speed-drill results (formulaStats).
+    App.data.fx = (await db.getKV('formulaBench')) || null;
+    App.data.fxStats = (await db.getKV('formulaStats')) || {};
   };
   App.settings = () => App.data.settings;
   App.qById = id => App.data.questions.find(q => q.id === id);

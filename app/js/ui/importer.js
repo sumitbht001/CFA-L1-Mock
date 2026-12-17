@@ -1,7 +1,7 @@
 /* Import questions (paste JSON Lines, preview, confirm, save, back up) and "Ask Claude for more". Pasted text is only ever shown escaped. */
 (function () {
   'use strict';
-  const { util, config, parser, prompt } = window.CFA;
+  const { util, config, parser, prompt, formulas: fx } = window.CFA;
   const App = window.App, esc = util.esc;
   const EXAMPLE = '{"topic":"QM","module":"1.1.4","los":"...","diff":"exam","q":"stem","A":"...","B":"...","C":"...","ans":"B","why":"full working","wrong":{"A":"...","C":"..."},"keys":"N=10 → I/Y=5 → PMT=50 → FV=1000 → CPT PV"}';
   let draft = '';
@@ -42,7 +42,7 @@
       const count = n === 'custom' ? Math.max(1, Math.min(60, parseInt($('#akCustom').value, 10) || 10)) : Number(n);
       const existing = App.data.questions.filter(q => q.module === mod).map(q => q.q);
       $('#akInfo').textContent = `${existing.length} question${existing.length === 1 ? '' : 's'} in ${mod} now; your target is ${s.bankTarget}.`;
-      const text = prompt.askForMore({ tree: s.tree, module: mod, count, diff: App.ui.val(view, 'akD'), existing });
+      const text = prompt.askForMore({ tree: s.tree, module: mod, count, diff: App.ui.val(view, 'akD'), existing, formulas: fx.linksFor({ module: mod }).map(id => ({ id, n: fx.byId[id].n })) });
       $('#akOut').textContent = text;
       return text;
     };

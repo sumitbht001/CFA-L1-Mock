@@ -1,7 +1,7 @@
 /* Dashboard: exam countdown, due reviews, streak, readiness, module heatmap, weakest modules, trends, daily volume, bank coverage. */
 (function () {
   'use strict';
-  const { util, config, scoring } = window.CFA;
+  const { util, config, scoring, formulas: fx } = window.CFA;
   const App = window.App, R = App.R, esc = util.esc;
 
   App.views.dashboard = function (view) {
@@ -58,6 +58,11 @@
 
     const topics = s.topics.map(t => `<span class="chip ${t.active ? 'solid' : 'soon'}" title="${esc(t.name)}">${esc(t.code)}${t.active ? '' : ' · coming soon'}</span>`).join(' ');
 
+    const fs = fx.summary(App.data.fxStats, today);
+    const fxHTML = fs.n
+      ? `<div class="fx-facts"><div><b class="num">${fs.practised}</b><span>formulas drilled</span></div><div><b class="num">${Math.round(fs.acc * 100)}%</b><span>right</span></div><div><b class="num">${fs.avgSec} s</b><span>average, pace ${config.PACE_SEC} s</span></div><div><b class="num">${fs.due}</b><span>due today</span></div></div>
+        <div class="acts"><button class="btn sm ${fs.due ? 'solid' : ''}" data-fxgo="${fs.due ? 'due' : 'list'}">${fs.due ? `Drill the ${fs.due} due` : 'Speed drill'}</button><button class="btn sm ghost" data-go="formulas">All formulas</button></div>`
+      : `<p class="small">${fx.count} formulas with calculators, BA II Plus keystrokes and Excel blocks. The speed drill gives you fresh numbers against the ${config.PACE_SEC}-second pace, and schedules each formula's next review.</p><div class="acts"><button class="btn sm solid" data-fxgo="list">Try a speed drill</button><button class="btn sm ghost" data-go="formulas">Open Formulas</button></div>`;
     view.innerHTML = `
       ${resume}
       <div class="page-h"><h2>Your booklet at a glance</h2><div class="acts"><button class="btn solid" data-go="drill">Start a drill</button><button class="btn" data-go="mocks">Take a mock</button></div></div>
@@ -75,6 +80,7 @@
         <div>
           <section class="sheet"><h3>Weakest 5 modules</h3>${weakHTML}</section>
           <section class="sheet"><h3>Why I miss, last 4 weeks</h3>${mixHTML}</section>
+          <section class="sheet"><h3>Formula speed</h3>${fxHTML}</section>
           <section class="sheet readiness"><h3>Readiness</h3><div class="big num ${ready.pct == null ? 'none' : ''}">${ready.pct == null ? '–' : ready.pct + '<span>%</span>'}</div>
             <p class="small">${ready.n ? `Weighted accuracy on <b>${ready.n}</b> timed question${ready.n === 1 ? '' : 's'} (mocks and timed drills), weighted by exam topic weights.` : 'Take a mock or a timed drill to get an estimate.'}</p>
             <p class="small mute">This is a practice estimate, not a pass prediction. CFA Institute publishes no fixed pass mark.</p></section>
@@ -90,7 +96,8 @@
 
     view.addEventListener('click', async e => {
       const t = e.target.closest('button'); if (!t) return;
-      if (t.dataset.go) App.go(t.dataset.go);
+      if (t.dataset.fxgo) App.go('formulas', { mode: 'drill', pool: t.dataset.fxgo });
+      else if (t.dataset.go) App.go(t.dataset.go);
       else if (t.dataset.drill) App.go('drill', { modules: [t.dataset.drill] });
       else if (t.dataset.weak) App.startDrill({ scope: { type: 'modules', modules: [t.dataset.weak] }, count: 10, order: 'weakest', diff: 'any', timer: false, reveal: 'each', title: 'Weak spot: ' + App.moduleLabel(t.dataset.weak) });
       else if (t.dataset.fill) App.go('import', { module: t.dataset.fill });
