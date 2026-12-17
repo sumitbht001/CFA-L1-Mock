@@ -5,7 +5,7 @@
  *   node scripts/import-formula-bench.js "path/to/Finance_Formula_Bench.html"
  *
  * Copies the part of the page's script between the DATA and ENDDATA markers, word for word, into
- * app/js/core/formula-data.js. The interface around it is the app's own (app/js/ui/formulas.js), so only the
+ * app/js/core/formulaData.js. The interface around it is the app's own (app/js/ui/formulas.js), so only the
  * data travels. The block must be plain data and maths: the script refuses it if it reaches for the page, the
  * network, storage or eval. Run `npm test` afterwards: the tests check every formula, Excel block and keystroke list.
  */
@@ -43,7 +43,7 @@ ${block}
   return { CAT, F, TOP, MOD, L2T, DRILLOUT, DRILLFIX, BA };
 });
 `;
-const dest = path.join(__dirname, '..', 'app', 'js', 'core', 'formula-data.js');
+const dest = path.join(__dirname, '..', 'app', 'js', 'core', 'formulaData.js');
 fs.writeFileSync(dest, out);
 const data = require(dest);
 const levels = data.F.reduce((m, f) => (m[f.l] = (m[f.l] || 0) + 1, m), {});

@@ -3,8 +3,8 @@
 Branch: `claude/formula-bench`. Goal: build the Finance Formula Bench into CFA L1 Mock as a native, offline, booklet-themed part of the app.
 
 ## Done
-- `scripts/import-formula-bench.js <Finance_Formula_Bench.html>` copies the bench's `/*DATA*/…/*ENDDATA*/` block word for word into `app/js/core/formula-data.js`. It refuses the block if it touches the page, the network, storage or eval.
-- `app/js/core/formula-data.js` is generated and exports `{CAT, F, TOP, MOD, L2T, DRILLOUT, DRILLFIX, BA}`.
+- `scripts/import-formula-bench.js <Finance_Formula_Bench.html>` copies the bench's `/*DATA*/…/*ENDDATA*/` block word for word into `app/js/core/formulaData.js`. It refuses the block if it touches the page, the network, storage or eval.
+- `app/js/core/formulaData.js` is generated and exports `{CAT, F, TOP, MOD, L2T, DRILLOUT, DRILLFIX, BA}`.
   - 162 formulas: 129 L1, 17 P, 16 L2.
   - 94 formulas have BA II Plus keystrokes.
   - Loads in strict mode.

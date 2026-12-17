@@ -91,8 +91,14 @@
     q: ['q', 'question', 'stem', 'prompt'], ans: ['ans', 'answer', 'correct', 'key', 'correct_answer', 'correctanswer'],
     why: ['why', 'explanation', 'solution', 'working', 'rationale'], wrong: ['wrong', 'why_not', 'whynot', 'distractors'],
     keys: ['keys', 'keystrokes', 'calculator', 'ba2', 'baii'], los: ['los', 'objective', 'outcome'], diff: ['diff', 'difficulty'],
-    module: ['module', 'mod', 'tag', 'lecture'], topic: ['topic'], id: ['id'], source: ['source'], note: ['note']
+    module: ['module', 'mod', 'tag', 'lecture'], topic: ['topic'], id: ['id'], source: ['source'], note: ['note'],
+    formulas: ['formulas', 'formula', 'fx']
   };
+  /** Formula ids a question uses (see the Formulas tab): well-formed ids only, at most 6. */
+  function formulaIds(v) {
+    const list = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[,;\s]+/) : [];
+    return [...new Set(list.map(x => String(x).trim().toLowerCase()).filter(x => /^[a-z0-9][a-z0-9-]{0,39}$/.test(x)))].slice(0, 6);
+  }
   function pick(o, names) { for (const n of names) if (o[n] != null && o[n] !== '') return o[n]; return undefined; }
   function lowerKeys(o) { const out = {}; for (const k of Object.keys(o)) out[k.trim().toLowerCase()] = o[k]; return out; }
   const OPT_PREFIX = /^\s*(?:\(\s*[abc]\s*\)|[abc]\s*[).:\]]|[abc]\s+[-–—]\s)\s*/i;
@@ -167,8 +173,10 @@
     const diffIn = String(pick(o, ALIAS.diff) || 'exam').trim().toLowerCase();
     const stem = String(q).trim();
     const id = pick(o, ALIAS.id) != null ? String(pick(o, ALIAS.id)).trim().slice(0, 80) : util.stemId(stem);
+    const formulas = formulaIds(pick(o, ALIAS.formulas));
     return {
       q: {
+        ...(formulas.length ? { formulas } : {}),
         id, topic: chapter ? chapter.topic : String(o.topic || ctx.defaultTopic || 'QM').toUpperCase(), module: res.code,
         los: String(pick(o, ALIAS.los) || '').trim(), diff: DIFF[diffIn] || 'exam',
         q: stem, A: opts.A, B: opts.B, C: opts.C, ans, why: String(why).trim(), wrong,
@@ -206,13 +214,13 @@
   }
 
   /** A shareable question pack: JSON Lines with the question fields only. Notes, flags and progress stay private. */
-  const PACK_FIELDS = ['id', 'topic', 'module', 'los', 'diff', 'q', 'A', 'B', 'C', 'ans', 'why', 'wrong', 'keys', 'source'];
+  const PACK_FIELDS = ['id', 'topic', 'module', 'los', 'diff', 'q', 'A', 'B', 'C', 'ans', 'why', 'wrong', 'keys', 'formulas', 'source'];
   function packText(questions) {
     return (questions || []).map(q => {
       const o = {};
       for (const k of PACK_FIELDS) {
         const v = q[k];
-        if (v == null || v === '' || (k === 'wrong' && (typeof v !== 'object' || !Object.keys(v).length))) continue;
+        if (v == null || v === '' || (Array.isArray(v) && !v.length) || (k === 'wrong' && (typeof v !== 'object' || !Object.keys(v).length))) continue;
         o[k] = v;
       }
       return JSON.stringify(o);

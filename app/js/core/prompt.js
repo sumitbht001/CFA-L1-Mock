@@ -9,8 +9,8 @@
   /** Ready-to-paste prompt asking Claude for new questions in the import format. */
   function askForMore(o) {
     const mod = config.moduleIndex(o.tree).get(o.module) || { code: o.module, name: '', chapter: '', chapterName: '' };
-    const diff = o.diff || 'exam';
-    const example = JSON.stringify({ topic: 'QM', module: mod.code, los: 'short learning outcome', diff, q: 'question stem', A: 'choice A', B: 'choice B', C: 'choice C', ans: 'B', why: 'why B is right, with the full working', wrong: { A: 'the mistake behind A', C: 'the mistake behind C' }, keys: 'N=10 → I/Y=5 → PMT=50 → FV=1000 → CPT PV' });
+    const diff = o.diff || 'exam', fx = o.formulas || [];
+    const example = JSON.stringify({ topic: 'QM', module: mod.code, los: 'short learning outcome', diff, q: 'question stem', A: 'choice A', B: 'choice B', C: 'choice C', ans: 'B', why: 'why B is right, with the full working', wrong: { A: 'the mistake behind A', C: 'the mistake behind C' }, keys: 'N=10 → I/Y=5 → PMT=50 → FV=1000 → CPT PV', ...(fx.length ? { formulas: [fx[0].id] } : {}) });
     const avoid = (o.existing || []).slice(0, 60).map(s => '- ' + String(s).replace(/\s+/g, ' ').slice(0, 120));
     return [
       `Write ${o.count} CFA Program Level I practice questions for Quantitative Methods, chapter ${mod.chapter} "${mod.chapterName}", module ${mod.code} "${mod.name}".`,
@@ -23,6 +23,7 @@
       '- Work every calculation out fully and check it before writing the question; the correct choice must match your result as rounded in the choices.',
       '- Where a TI BA II Plus helps, give keystrokes in "keys" with steps separated by " → ". Otherwise use "".',
       '- Maths in plain text, like (1 + 0.06/12)^60. No LaTeX, no Markdown.',
+      fx.length ? '- If a question uses one of these formulas, list its id in "formulas" (an array, usually one id): ' + fx.map(f => `${f.id} (${f.n})`).join(', ') + '. Otherwise leave "formulas" out.' : '',
       avoid.length ? '- Do not repeat or closely copy these existing questions:\n' + avoid.join('\n') : '',
       '',
       `Output only JSON Lines: one JSON object per line, ${o.count} lines, nothing else (no intro, no code fences). Every line must include "module": "${mod.code}". Format:`,
