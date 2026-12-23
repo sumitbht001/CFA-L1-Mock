@@ -126,6 +126,7 @@
     theme: 'auto',
     reminder: { on: false, time: '19:00' },
     savedConfigs: [],
+    openSubjects: [],                 // subjects left open on Home (heatmap and bank coverage)
     lastBackupDay: ''
   };
 
@@ -172,6 +173,17 @@
     const out = []; let i = 0;
     for (const c of tree) { if (topic && c.topic !== topic) continue; for (const mod of c.modules) out.push({ code: mod.code, name: mod.name, chapter: c.code, chapterName: c.name, topic: c.topic, order: i++ }); }
     return out;
+  }
+  /**
+   * The exam's subjects in Settings order, each with its chapters and modules. Home, Drill, the menus and results all list
+   * these, so every subject shows whether or not it has questions yet.
+   */
+  function subjects(s) {
+    const codes = s.topics.map(t => t.code), extra = [...new Set(s.tree.map(c => c.topic))].filter(t => !codes.includes(t)).map(code => ({ code, name: code, active: false }));
+    return s.topics.concat(extra).map(t => {
+      const chs = chapters(s.tree, t.code);
+      return { code: t.code, name: t.name.replace(/\s*\(formerly .*\)$/, ''), active: !!t.active, chapters: chs, modules: chs.flatMap(c => c.modules) };
+    });
   }
   function moduleIndex(tree) { const map = new Map(); for (const mm of modules(tree)) map.set(mm.code, mm); return map; }
   function chapterOf(tree, code) { const c = tree.find(ch => ch.modules.some(x => x.code === code)); return c || null; }
@@ -265,5 +277,5 @@
     return out;
   }
 
-  return { TOPICS, TREE, WEIGHTS_VERIFIED, PACE_SEC, EXAM_QUESTIONS, MOCKS, PRACTICE_TARGET, LEITNER_DAYS, DIFFS, WHY, DEFAULT_SETTINGS, TREE_VERSION, withDefaults, chapters, modules, moduleIndex, chapterOf, topicCode, suggestName, planModules, looksNew, keepStudied, studiedSet, topicShares };
+  return { TOPICS, TREE, WEIGHTS_VERIFIED, PACE_SEC, EXAM_QUESTIONS, MOCKS, PRACTICE_TARGET, LEITNER_DAYS, DIFFS, WHY, DEFAULT_SETTINGS, TREE_VERSION, withDefaults, chapters, modules, subjects, moduleIndex, chapterOf, topicCode, suggestName, planModules, looksNew, keepStudied, studiedSet, topicShares };
 });

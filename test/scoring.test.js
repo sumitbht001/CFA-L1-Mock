@@ -72,3 +72,17 @@ test('module stats and weakest modules respect the studied set', () => {
   const w = S.weakest(ms, config.studiedSet(s), 5, 3);
   assert.deepEqual(w.map(x => x.code), ['1.0.3', '1.0.2']);
 });
+
+test('results by subject: chapters add up under their subject, in exam order', () => {
+  const it = (module, ok) => ({ q: { module, ans: 'A' }, ans: ok ? 'A' : 'B', timeMs: 60000 });
+  const sc = S.scoreAttempt({ items: [it('1.0.2', true), it('1.4.1', false), it('1.4.2', true), it('FI-1.14', true), it('ETH-1.5', false), it('gone', true)] }, tree);
+  const rows = S.bySubject(sc, config.subjects(config.withDefaults()));
+  assert.deepEqual(rows.map(r => [r.code, r.correct, r.total, r.chapters.map(c => c.code).join()]), [['ETH', 0, 1, ''], ['QM', 2, 3, '1.0,1.4'], ['FI', 1, 1, ''], ['?', 1, 1, '']]);
+  assert.equal(rows[1].avgSec, 60); assert.equal(Math.round(rows[1].pct), 67);
+});
+
+test('module totals for a subject', () => {
+  const ms = S.moduleStats([{ id: 'a', module: 'FI-1.1' }, { id: 'b', module: 'FI-1.1' }, { id: 'c', module: 'FI-1.2' }], [{ id: 'a', seen: 4, right: 3 }], tree);
+  assert.deepEqual(S.sumModules(ms, ['FI-1.1', 'FI-1.2', 'nope']), { count: 3, answers: 4, right: 3, tried: 1, acc: 0.75 });
+  assert.equal(S.sumModules(ms, ['FI-1.2']).acc, null);
+});

@@ -341,7 +341,7 @@ svg .gl{stroke:var(--form);stroke-width:1.5;stroke-dasharray:4 4}
 svg .ax{stroke:var(--rule);stroke-width:1}
 svg text{fill:var(--mute);font:13px var(--sans)}
 svg .t70{stroke:var(--rule);stroke-width:1;stroke-dasharray:3 3}
-.cov{display:grid;gap:10px}
+.cov{display:grid;gap:0}
 .cov .cr{display:grid;grid-template-columns:200px minmax(0,1fr);gap:12px;align-items:start}
 .cov .mods{display:flex;flex-wrap:wrap;gap:6px}
 .cov .m{width:76px;font-size:13px}
@@ -589,7 +589,7 @@ div.bar{top:12px;border:1px solid var(--gline);border-radius:20px;padding:10px 1
 .misslist button:hover{background:var(--tint)}
 
 /* Home: heatmap, coverage */
-.heat{gap:10px}
+.heat{gap:0}
 .hrow{grid-template-columns:minmax(0,156px) minmax(0,1fr);gap:12px}
 .hcells{gap:5px}
 .hrow .hl b{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -707,7 +707,48 @@ details.fold[open]>summary{margin-bottom:16px}
 details.fold>summary:hover h3{color:var(--form)}
 /* Drill setup: wider form, chapters in two columns; gentler numbers on the mock cards */
 .cols-side.wide{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
-#chBox{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 14px;margin-top:10px}
+/* subjects first: the rows on Home and the tick list in Drill */
+.subj{border-top:1px solid var(--rule)}
+.subj:first-child{border-top:0}
+.subj>summary{display:grid;grid-template-columns:minmax(0,1fr) 150px 56px 12px;gap:14px;align-items:center;min-height:0;padding:10px 4px;list-style:none;border-radius:12px;font-weight:400}
+.subj>summary::-webkit-details-marker{display:none}
+.subj>summary:hover{background:var(--fill)}
+.subj>summary::after,.sjx::after,.subch>summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+.subj[open]>summary::after,.sjx[aria-expanded=true]::after,.subch[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+.subj .sn b{display:block;font-size:15px;font-weight:650;line-height:1.3}
+.subj .sn small{display:block;font-size:12.5px;color:var(--mute);line-height:1.35}
+.subj>summary>.hc{height:32px}
+.mini{display:flex;gap:2px;height:14px}
+.mini i{flex:1 1 0;min-width:0;border-radius:2px;background:var(--fill)}
+.mini i.a1{background:light-dark(#ef8f79,#b5523d)}.mini i.a2{background:light-dark(#f6bfb0,#8a4a3b)}.mini i.a3{background:light-dark(#c9bfba,#6f6762)}
+.mini i.a4{background:light-dark(#a9bcf7,#4a62b8)}.mini i.a5{background:light-dark(#5c7cf0,#7d97ff)}
+.mini i.some{background:light-dark(#d9cfca,#5d5551)}
+.mini i.locked{background:transparent;box-shadow:inset 0 0 0 1px var(--rule)}
+.sbody{display:grid;gap:10px;padding:6px 0 16px}
+.mitems{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 12px}
+.mitem{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:center;padding:4px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;font-size:13.5px;line-height:1.3;text-align:left;cursor:pointer}
+.mitem:hover{background:var(--fill)}
+.mitem .hc{height:34px}
+.mitem small{display:block;font-size:11.5px;color:var(--mute)}
+.subch{margin-top:14px}
+.subch>summary{font-size:13.5px;gap:10px}
+.cols .brow{grid-template-columns:minmax(0,1fr) minmax(60px,110px) 44px 78px;gap:10px}
+.cols .brow .nm{font-size:14.5px;line-height:1.35}
+.cols .brow .v2{white-space:nowrap}
+.brow.bchap{padding-left:18px}
+.cols .brow.bchap .nm{font-size:13.5px;color:var(--mute)}
+.sjs{display:grid;margin-top:10px}
+.sj{border-top:1px solid var(--rule);padding:4px 0}
+.sj:first-child{border-top:0}
+.sjh{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sj.nil .sjh .chk b{font-weight:500;color:var(--mute)}
+.sje{display:flex;align-items:center;gap:14px;flex:none}
+.sjx{display:inline-flex;align-items:center;gap:9px;min-height:36px;padding:0 8px;border:0;border-radius:10px;background:none;color:var(--mute);font:inherit;font-size:13px;cursor:pointer}
+.sjx:hover{background:var(--fill)}
+.sjb{padding:2px 0 10px 31px}
+.sjb h4{margin:10px 0 2px;font-size:13px;font-weight:650;color:var(--form)}
+.sjb .picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0 14px;font-size:14px}
+.chk input:indeterminate+.box{border-color:var(--coral);background:linear-gradient(var(--coral),var(--coral)) center/11px 3px no-repeat,var(--field)}
 fieldset>.seg:first-of-type{margin-bottom:6px}
 .cols3 .big{font-size:56px}
 .stack .fx-facts+.acts{margin-top:14px}

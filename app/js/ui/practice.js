@@ -51,7 +51,11 @@
     const s = App.settings(), sc = cfg.scope;
     let what;
     if (sc.type === 'modules') what = sc.modules.length === 1 ? App.moduleLabel(sc.modules[0]) : `${sc.modules.length} modules`;
-    else { const names = (sc.chapters || []).map(c => { const ch = s.tree.find(x => x.code === c); return ch ? `${ch.code} ${ch.name}` : c; }); what = names.length === 1 ? names[0] : `${names.length} chapters`; if (sc.type === 'mix') what = 'Chapter mix: ' + what; }
+    else {
+      // whole subjects go by their own name; anything else by chapter
+      const want = new Set(sc.chapters || []), whole = config.subjects(s).filter(t => t.chapters.length && t.chapters.every(c => want.has(c.code)));
+      if (whole.length && whole.reduce((a, t) => a + t.chapters.length, 0) === want.size) { what = whole.length > 2 ? `${whole.length} subjects` : whole.map(t => t.name).join(' and '); return `Drill · ${sc.type === 'mix' ? 'Chapter mix: ' : ''}${what}`; }
+      const names = (sc.chapters || []).map(c => { const ch = s.tree.find(x => x.code === c); return ch ? `${ch.code} ${ch.name}` : c; }); what = names.length === 1 ? names[0] : `${names.length} chapters`; if (sc.type === 'mix') what = 'Chapter mix: ' + what; }
     return `Drill · ${what}`;
   }
 
@@ -131,21 +135,31 @@
   // ---------------------------------------------------------------- Drill view
   App.views.drill = function (view, params) {
     const s = App.settings(), tree = s.tree, counts = countBy(App.data.questions), studied = config.studiedSet(s);
-    const active = new Set(s.topics.filter(t => t.active).map(t => t.code));
-    const chs = tree.filter(c => active.has(c.topic));
-    const pre = params && params.modules ? new Set(params.modules) : null;
-    const chCount = c => c.modules.reduce((a, m) => a + (counts.get(m.code) || 0), 0);
-    const chList = chs.map(c => `<div>${chk('ch', c.code, `<b>${esc(c.code)}</b> ${esc(c.name)} <span class="mute small">${chCount(c)}\u00a0q${c.modules.some(m => studied.has(m.code)) ? '' : ' · not studied'}</span>`, !pre && c.modules.some(m => studied.has(m.code)))}</div>`).join('');
-    const modList = chs.map(c => `<fieldset><legend>${esc(c.code)} ${esc(c.name)}</legend><div class="row">${c.modules.map(m => chk('mod', m.code, `${esc(m.code)} <span class="mute small">${esc(m.name)} · ${counts.get(m.code) || 0}${studied.has(m.code) ? '' : ' · not studied'}</span>`, pre && pre.has(m.code))).join('')}</div></fieldset>`).join('');
+    const subs = config.subjects(s), chs = subs.filter(t => t.active).flatMap(t => t.chapters);
+    const pre = params && params.modules ? new Set(params.modules) : null, preTopic = params && params.topic;
+    const has = mods => mods.reduce((a, m) => a + (counts.get(m.code) || 0), 0), known = mods => mods.some(m => studied.has(m.code));
+    const nTxt = (n, mods) => `<span class="mute small">${n}\u00a0q${known(mods) ? '' : ' · not\u00a0studied'}</span>`;
+    const chOn = (t, c) => preTopic ? t.code === preTopic : !pre && t.active && known(c.modules);
+    const mod = m => chk('mod', m.code, `<b>${esc(m.code)}</b> ${esc(m.name)} ${nTxt(counts.get(m.code) || 0, [m])}`, pre && pre.has(m.code));
+    /** One subject: its own tick box, how much of it is picked, and a button that opens its chapters or modules. */
+    const pick = (kind, t) => {
+      if (!t.modules.length) return '';
+      const n = has(t.modules), flat = kind === 'ch' && t.chapters.length === 1, what = kind === 'ch' ? 'chapter' : 'module', shown = pre && kind === 'mod' && t.modules.some(m => pre.has(m.code));
+      const label = `<b>${esc(t.name)}</b> ${n ? nTxt(n, t.modules) : '<span class="mute small">no\u00a0questions\u00a0yet</span>'}`;
+      const kids = kind === 'ch' ? `<div class="picks">${t.chapters.map(c => chk('ch', c.code, `<b>${esc(c.code)}</b> ${esc(c.name)} ${nTxt(has(c.modules), c.modules)}`, chOn(t, c))).join('')}</div>`
+        : t.chapters.map(c => `${t.chapters.length > 1 ? `<h4>${esc(c.code)} ${esc(c.name)}</h4>` : ''}<div class="picks">${c.modules.map(mod).join('')}</div>`).join('');
+      return `<div class="sj ${n ? '' : 'nil'}" data-topic="${esc(t.code)}"><div class="sjh">${flat ? chk('ch', t.chapters[0].code, label, chOn(t, t.chapters[0])) : chk('sub', t.code, label, false)}
+        <span class="sje">${n ? '' : `<button type="button" class="linkish small" data-fill="${esc(t.modules[0].code)}">Get questions</button>`}${flat ? '' : `<button type="button" class="sjx" data-exp aria-expanded="${!!shown}" aria-label="${esc(t.name)}: show its ${what}s"><span data-picked data-what="${what}s"></span></button>`}</span></div>${flat ? '' : `<div class="sjb" ${shown ? '' : 'hidden'}>${kids}</div>`}</div>`;
+    };
     const t = s.timer;
     view.innerHTML = `
-      <div class="page-h"><h2>Drill</h2><p>Pick chapters or modules, set the count, and go.</p></div>
+      <div class="page-h"><h2>Drill</h2><p>Pick subjects, chapters or modules, set the count, and go.</p></div>
       <div class="cols-side wide">
         <form class="sheet" id="drillForm">
-          <fieldset><legend>What to drill</legend>${seg('scope', [['chapters', 'Chapters'], ['modules', 'Modules'], ['mix', 'Chapter mix']], pre ? 'modules' : 'chapters')}
+          <fieldset><legend>What to drill</legend>${seg('scope', [['chapters', 'Subjects'], ['modules', 'Modules'], ['mix', 'Chapter mix']], pre ? 'modules' : 'chapters')}
             <p class="note" id="mixNote" hidden>Chapter mix spreads questions across every module of the chapters you pick: use it for the recap lectures.</p>
-            <div id="chBox" class="row">${chList || '<p class="empty">No active topics with chapters.</p>'}</div>
-            <div id="modBox" hidden>${modList}</div>
+            <div id="chBox" class="sjs">${subs.map(t => pick('ch', t)).join('')}</div>
+            <div id="modBox" class="sjs" hidden>${subs.map(t => pick('mod', t)).join('')}</div>
             <div class="acts"><button type="button" class="btn sm ghost" data-all>Select all</button><button type="button" class="btn sm ghost" data-none>Clear</button></div></fieldset>
           <fieldset><legend>Difficulty</legend>${seg('diff', [['any', 'Any'], ['warm', 'Warm-up'], ['exam', 'Exam level'], ['hard', 'Hard']], 'any')}</fieldset>
           <fieldset><legend>How many</legend><div class="row">${seg('count', [['10', '10'], ['20', '20'], ['30', '30'], ['custom', 'Custom']], '10')}<input type="number" id="customN" min="1" max="500" value="15" aria-label="Custom number of questions" hidden></div></fieldset>
@@ -170,14 +184,21 @@
       const count = cn === 'custom' ? Math.max(1, Math.min(500, parseInt(form.querySelector('#customN').value, 10) || 0)) : Number(cn);
       return { scope: scope === 'modules' ? { type: 'modules', modules: vals(form, 'mod') } : { type: scope, chapters: vals(form, 'ch') }, diff: val(form, 'diff'), count, order: val(form, 'order'), timer: !!form.querySelector('input[name=timer]:checked'), reveal: val(form, 'reveal') };
     };
-    const sync = () => {
+    const sync = e => {
+      // a subject's box ticks everything inside it, and shows a dash when only part is picked
+      if (e && e.target && e.target.name === 'sub') e.target.closest('.sj').querySelectorAll('.sjb input').forEach(i => { i.checked = e.target.checked; });
+      form.querySelectorAll('.sj input[name=sub]').forEach(b => {
+        const row = b.closest('.sj'), kids = [...row.querySelectorAll('.sjb input')], on = kids.filter(i => i.checked).length, tag = row.querySelector('[data-picked]');
+        b.checked = on === kids.length; b.indeterminate = on > 0 && on < kids.length;
+        tag.textContent = `${on ? `${on} of ` : ''}${kids.length} ${tag.dataset.what}`;
+      });
       const sc = val(form, 'scope');
       form.querySelector('#chBox').hidden = sc === 'modules'; form.querySelector('#modBox').hidden = sc !== 'modules';
       form.querySelector('#mixNote').hidden = sc !== 'mix';
       form.querySelector('#customN').hidden = val(form, 'count') !== 'custom';
       const cfg = read(), picked = cfg.scope.type === 'modules' ? cfg.scope.modules.length : cfg.scope.chapters.length;
       const r = picked ? assemble.pickDrill({ questions: App.data.questions, stats: App.data.stats, settings: s, scope: cfg.scope, diff: cfg.diff, count: cfg.count, order: cfg.order }) : null;
-      form.querySelector('#avail').textContent = !picked ? `Pick at least one ${cfg.scope.type === 'modules' ? 'module' : 'chapter'}.` : `${r.available} question${r.available === 1 ? '' : 's'} match${r.shortfall ? `: ${r.shortfall} short of ${cfg.count}` : ''}.`;
+      form.querySelector('#avail').textContent = !picked ? `Pick at least one ${cfg.scope.type === 'modules' ? 'module' : 'subject'}.` : `${r.available} question${r.available === 1 ? '' : 's'} match${r.shortfall ? `: ${r.shortfall} short of ${cfg.count}` : ''}.`;
       form.querySelector('#avail').classList.toggle('warn', !picked || !!r.shortfall);
     };
     form.addEventListener('change', sync); form.addEventListener('input', sync); sync();
@@ -192,6 +213,8 @@
         const box = val(form, 'scope') === 'modules' ? '#modBox' : '#chBox';
         form.querySelectorAll(box + ' input[type=checkbox]').forEach(i => { i.checked = b.hasAttribute('data-all'); }); sync();
       }
+      if (b.hasAttribute('data-exp')) { const box = b.closest('.sj').querySelector('.sjb'); box.hidden = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden)); }
+      if (b.dataset.fill) App.go('import', { module: b.dataset.fill });
       if (b.hasAttribute('data-save')) { const cfg = read(); saveConfig('drill', cfg, drillTitle(cfg).replace('Drill · ', '')); }
       const q = b.dataset.quick, allCh = chs.map(c => c.code);
       if (q === 'weak') App.startDrill({ scope: { type: 'chapters', chapters: allCh }, diff: 'any', count: 10, order: 'weakest', timer: false, reveal: 'each', title: 'Drill · Weakest modules' });

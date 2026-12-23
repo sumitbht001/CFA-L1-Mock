@@ -56,6 +56,12 @@ The **Formulas** tab holds the Finance Formula Bench: 162 formulas (129 for Leve
 - **Every subject is ready:** the module lists for all ten topics are built in, so questions for any of them can be saved straight away. A line's `module` can be the code (`FI-1.14`) or the title (`Credit Risk`). Saving switches the topic on.
 - **Other modules:** if the questions name modules the app doesn't have, the preview offers **Create these modules**. Each one can instead go to a module you already have, or be skipped.
 
+## Subjects first (1.5)
+
+- **Home** lists all ten subjects in exam order, with or without questions. Each row shows your accuracy and a strip with one block per module. Open a row for its modules: Quant by chapter, the others by name. Open rows stay open next time. A module without questions takes you to **Ask Claude for more** for that module.
+- **Drill** lists the same ten subjects. A subject's box ticks everything in it; open the row to pick single chapters (or modules, under **Modules**).
+- **Progress, results, and the Bank and Mistake log filters** go by subject too.
+
 ## Module lists (1.4)
 
 Quantitative Methods follows the course's lecture numbers (1.0 to 1.9C). Each other topic is one chapter holding CFA Institute's 2027 Level I learning modules in the topic outline's order: `ETH-1.1` to `ETH-1.10`, `ECO-1.1` to `1.8`, `FSA-1.1` to `1.12`, `CF-1.1` to `1.7`, `EQ-1.1` to `1.12`, `FI-1.1` to `1.19`, `DER-1.1` to `1.10`, `ALT-1.1` to `1.7`, `PM-1.1` to `1.6`. They are in `app/js/core/config.js`.
@@ -107,7 +113,7 @@ Keep the `appId` (`com.cfal1mock.app`) and the product name the same. Changing e
 
 ## Everyday changes without code
 
-- **Topics:** Settings → Topics and exam weights. Switch a topic on or off and edit its weight range. Importing questions for a topic switches it on.
+- **Topics:** Settings → Topics and exam weights. Every topic always shows on Home and in Drill. Quick drills and the full mock use the active ones; importing questions for a topic makes it active. You can also edit each weight range.
 - **Chapters and modules:** Settings → Module tree. Renaming a module code retags its questions.
 - **Questions:** Import tab (paste JSON Lines). Use "Ask Claude for more" to get a ready-made prompt.
 

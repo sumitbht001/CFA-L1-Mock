@@ -82,7 +82,7 @@
       const dups = p.duplicates.length ? `<h3>Duplicates (skipped)</h3><ul class="plist" data-list="duplicates">${p.duplicates.map(d => `<li><span class="ln">line ${d.line}</span><span class="st">${esc(d.stem.slice(0, 140))}</span><span class="small mute">${esc(d.where)}</span></li>`).join('')}</ul>` : '';
       const valid = p.valid.length ? `<h3>Ready to save</h3><ul class="plist" data-list="valid">${p.valid.map(q => `<li><span class="ln">line ${q._line}</span><span class="chip">${esc(q.module)}</span><span class="chip">${esc(q.diff)}</span><span class="st">${esc(q.q.slice(0, 140))}</span><span class="small">key ${esc(q.ans)}</span></li>`).join('')}</ul>` : '';
       const off = App.offTopics(p.valid);
-      const turnOn = off.length ? `<p class="small">Saving also switches on ${esc(off.join(', '))}, so ${off.length === 1 ? 'it shows' : 'they show'} on Home and in drills.</p>` : '';
+      const turnOn = off.length ? `<p class="small">Saving also switches on ${esc(off.join(', '))} for quick drills and the full mock.</p>` : '';
       pv.innerHTML = `${chips}${errors}${unknown}${dups}${valid}${turnOn}<div class="acts"><button class="go" data-save ${p.valid.length ? '' : 'disabled'}>Save ${p.valid.length} question${p.valid.length === 1 ? '' : 's'}</button></div>`;
     };
 

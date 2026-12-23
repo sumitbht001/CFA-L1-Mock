@@ -185,10 +185,21 @@
   };
 
   App.moduleLabel = function (code) { const m = config.moduleIndex(App.data.settings.tree).get(code); return m ? `${m.code} ${m.name}` : code; };
+  /** Module menu: subject by subject; a subject with several chapters gets one group per chapter. */
   App.moduleOptions = function (selected, opts) {
     opts = opts || {};
+    return (opts.blank ? `<option value="">${esc(opts.blank)}</option>` : '') + config.subjects(App.data.settings).flatMap(t => t.chapters.map(c => ({ t, c }))).map(({ t, c }) => `<optgroup label="${esc(t.chapters.length > 1 ? `${t.name}: ${c.code} ${c.name}` : t.name)}">${c.modules.map(m => `<option value="${esc(m.code)}" ${m.code === selected ? 'selected' : ''}>${esc(m.code + ' ' + m.name)}</option>`).join('')}</optgroup>`).join('');
+  };
+  /** Subject filter menu: every subject, and the chapters inside those with several. Values: "topic:QM" or a chapter code. */
+  App.subjectOptions = function (selected) {
+    const opt = (v, label) => `<option value="${esc(v)}" ${v === selected ? 'selected' : ''}>${esc(label)}</option>`;
+    return config.subjects(App.data.settings).filter(t => t.chapters.length).map(t => t.chapters.length === 1 ? opt('topic:' + t.code, t.name)
+      : `<optgroup label="${esc(t.name)}">${opt('topic:' + t.code, 'All of ' + t.name)}${t.chapters.map(c => opt(c.code, c.code + ' ' + c.name)).join('')}</optgroup>`).join('');
+  };
+  /** Module codes behind a subject filter value. */
+  App.subjectModules = function (value) {
     const tree = App.data.settings.tree;
-    return (opts.blank ? `<option value="">${esc(opts.blank)}</option>` : '') + tree.map(c => `<optgroup label="${esc(c.code + ' ' + c.name)}">${c.modules.map(m => `<option value="${esc(m.code)}" ${m.code === selected ? 'selected' : ''}>${esc(m.code + ' ' + m.name)}</option>`).join('')}</optgroup>`).join('');
+    return new Set((value.startsWith('topic:') ? tree.filter(c => c.topic === value.slice(6)) : tree.filter(c => c.code === value)).flatMap(c => c.modules.map(m => m.code)));
   };
   App.status = function (q) {
     const s = App.data.stats.get(q.id), out = [];

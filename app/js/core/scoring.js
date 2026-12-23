@@ -44,6 +44,18 @@
     };
   }
 
+  /** An attempt's results by subject (from scoreAttempt), in the order of config.subjects; each keeps its chapter rows. */
+  function bySubject(sc, subjects) {
+    const known = new Set(subjects.map(t => t.code)), out = [];
+    for (const t of subjects.concat(sc.byChapter.filter(r => !known.has(r.topic)).map(r => ({ code: r.topic, name: r.name, chapters: [] })))) {
+      if (out.some(x => x.code === t.code)) continue;
+      const rows = sc.byChapter.filter(r => r.topic === t.code); if (!rows.length) continue;
+      const sum = k => rows.reduce((a, r) => a + r[k], 0), total = sum('total'), correct = sum('correct');
+      out.push({ code: t.code, name: t.name, total, correct, pct: util.pct(correct, total), avgSec: Math.round(sum('timeMs') / total / 1000), chapters: t.chapters.length > 1 ? rows : [] });
+    }
+    return out;
+  }
+
   /** Practice readiness: accuracy on timed questions only, weighted by topic exam weight across topics with data. */
   function readiness(attempts, settings) {
     const byTopic = new Map(); let n = 0;
@@ -90,6 +102,12 @@
     for (const r of out.values()) r.acc = r.answers ? r.right / r.answers : null;
     return out;
   }
+  /** Questions, answers and accuracy over a list of module codes. tried: modules with at least one answer. */
+  function sumModules(modStats, codes) {
+    const rows = codes.map(c => modStats.get(c)).filter(Boolean), sum = k => rows.reduce((a, r) => a + r[k], 0);
+    const answers = sum('answers'), right = sum('right');
+    return { count: sum('count'), answers, right, tried: rows.filter(r => r.answers).length, acc: answers ? right / answers : null };
+  }
   function weakest(modStats, studied, k, minAnswers) {
     return [...modStats.values()].filter(r => studied.has(r.code) && r.answers >= (minAnswers || 3)).sort((a, b) => a.acc - b.acc || b.answers - a.answers).slice(0, k || 5);
   }
@@ -133,5 +151,5 @@
     return [...rows.values()].sort((a, b) => b.at - a.at);
   }
 
-  return { scoreAttempt, readiness, perDay, streak, chapterTrend, moduleStats, weakest, chapterFor, moduleName, mistakeMix, missLog };
+  return { scoreAttempt, bySubject, readiness, perDay, streak, chapterTrend, moduleStats, sumModules, weakest, chapterFor, moduleName, mistakeMix, missLog };
 });

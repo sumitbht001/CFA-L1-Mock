@@ -161,8 +161,35 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   // ---------------------------------------------------------------- 5. dashboard
   await win.waitForTimeout(400);
   await shot(win, '10-dashboard', true);
-  const dash = await win.evaluate(() => { const stat = k => document.querySelector(`.tiles [data-stat=${k}]`).textContent.replace(/\s+/g, ' '); return { streak: stat('streak'), mock: stat('mock'), ready: stat('ready'), cells: document.querySelectorAll('.hc[data-drill]').length, scored: [...document.querySelectorAll('.hc[data-drill]')].filter(c => /%/.test(c.textContent)).length, due: stat('due') }; });
-  check('dashboard: heatmap, streak, last mock, due and readiness render', dash.cells === 41 && dash.scored > 0 && /1 day/.test(dash.streak), JSON.stringify(dash));
+  const dash = await win.evaluate(() => { const stat = k => document.querySelector(`.tiles [data-stat=${k}]`).textContent.replace(/\s+/g, ' '); return { streak: stat('streak'), mock: stat('mock'), ready: stat('ready'), subjects: [...document.querySelectorAll('.heat .subj .sn b')].map(b => b.textContent), cells: document.querySelectorAll('.heat [data-drill]').length, scored: [...document.querySelectorAll('.heat [data-drill]')].filter(c => /%/.test(c.textContent)).length, due: stat('due') }; });
+  check('dashboard: heatmap, streak, last mock, due and readiness render', dash.cells === 132 && dash.scored > 0 && /1 day/.test(dash.streak), JSON.stringify(dash));
+  const TEN = 'Ethical and Professional Standards|Quantitative Methods|Economics|Financial Statement Analysis|Corporate Finance|Equity Investments|Fixed Income|Derivatives|Alternative Investments|Portfolio Management';
+  check('dashboard: all ten subjects show, though only Quant has questions', dash.subjects.join('|') === TEN, dash.subjects.length);
+  await win.click('.subj[data-subj="heat:QM"] > summary'); await win.click('.subj[data-subj="heat:FI"] > summary');
+  await win.waitForFunction(() => (App.settings().openSubjects || []).length === 2);
+  await shot(win, '10b-dashboard-open', true);
+  await win.evaluate(() => { App.go('bank'); App.go('dashboard'); });
+  check('dashboard: opened subjects stay open', await win.evaluate(() => [...document.querySelectorAll('.heat .subj[open]')].map(d => d.dataset.subj).join() === 'heat:QM,heat:FI'));
+  check('dashboard: Quant opens by chapter, Fixed Income by module name', await win.evaluate(() => document.querySelectorAll('[data-subj="heat:QM"] .hrow').length === 12 && /Credit Risk/.test(document.querySelector('[data-subj="heat:FI"] [data-drill="FI-1.14"]').textContent)));
+  await win.click('[data-subj="heat:FI"] [data-drill="FI-1.14"]');
+  check('dashboard: a module without questions goes to Ask Claude for that module', (await route(win)) === 'import' && (await win.inputValue('#akMod')) === 'FI-1.14');
+  await win.click('.tabs button[data-route=dashboard]');
+  await win.click('[data-drillsub=QM]');
+  const picks = () => win.evaluate(() => ({ subs: [...document.querySelectorAll('#chBox .sj')].map(x => x.querySelector('.sjh .chk b').textContent), on: [...document.querySelectorAll('#chBox input[name=ch]:checked')].map(i => i.value).length, dash: document.querySelector('#chBox [value=QM]').indeterminate, all: document.querySelector('#chBox [value=QM]').checked, tag: document.querySelector('#chBox [data-topic=QM] [data-picked]').textContent, avail: document.querySelector('#avail').textContent }));
+  let pk = await picks();
+  check('drill: all ten subjects listed, and "Drill Quantitative Methods" picks all of it', pk.subs.join('|') === TEN && pk.on === 12 && pk.all && pk.tag === '12 of 12 chapters', JSON.stringify(pk));
+  await win.click('#chBox [data-topic=QM] [data-exp]');
+  await win.click('#chBox label:has(input[value="1.4"])');
+  pk = await picks();
+  check('drill: unticking a chapter shows the subject as partly picked', pk.on === 11 && pk.dash && !pk.all && pk.tag === '11 of 12 chapters', JSON.stringify(pk));
+  await shot(win, '10c-drill-subjects', true);
+  await win.click('#chBox label:has(input[value=QM])');
+  pk = await picks();
+  check('drill: the subject box ticks everything inside it', pk.on === 12 && pk.all && !pk.dash, JSON.stringify(pk));
+  await win.click('label:has(input[name=scope][value=modules])');
+  await win.click('#modBox [data-topic=QM] [data-exp]'); await win.click('#modBox label:has(input[value="1.0.2"])');
+  check('drill: modules sit inside their subject', await win.evaluate(() => document.querySelectorAll('#modBox .sj').length === 10 && document.querySelector('#modBox [data-topic=QM] [data-picked]').textContent === '1 of 41 modules' && document.querySelectorAll('#modBox [data-topic=ETH] input[name=mod]').length === 10));
+  await shot(win, '10d-drill-modules', true);
 
   // ---------------------------------------------------------------- 6. resume after closing the app
   await win.click('.tabs button[data-route=drill]');
@@ -425,8 +452,8 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   await win.waitForSelector('[data-drillnew]');
   check('pack: saved into the fresh bank', (await win.evaluate(() => App.data.questions.length)) === 12 + wantReady);
   // questions for a topic that is switched off: its modules are built in, and saving switches it on
-  const homeRows = () => win.evaluate(() => { App.go('dashboard'); return [...document.querySelectorAll('.heat .hl')].map(x => x.title.split(' ')[0]).join(); });
-  const rowsBefore = await homeRows();
+  const pmRow = () => win.evaluate(() => { App.go('dashboard'); return document.querySelector('[data-subj="heat:PM"] .sn small').textContent; });
+  const rowBefore = await pmRow();
   await win.click('.tabs button[data-route=import]');
   await win.fill('#paste', ['PM-1.1', 'PM-1.2', 'PM-1.2'].map((m, i) => JSON.stringify({ topic: 'PM', module: m, q: `New topic question ${i}?`, formulas: i ? ['capm'] : [], A: 'one', B: 'two', C: 'three', ans: 'A', why: 'because' })).join('\n'));
   await win.click('[data-preview]');
@@ -453,8 +480,12 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   const old = await win.evaluate(() => { const q = Object.assign({}, App.data.questions.find(x => x.q === 'New topic question 1?')); delete q.formulas; return App.formulaChips(q); });
   check('older attempts: formula buttons come from the bank', /data-fx="capm"/.test(old));
   await win.evaluate(() => App.clearSession());
-  const rowsAfter = await homeRows();
-  check('home: the heatmap gains the topic once it is on', !/PM-1/.test(rowsBefore) && rowsAfter === rowsBefore + ',PM-1', rowsAfter);
+  const rowAfter = await pmRow();
+  check('home: a subject says it has no questions, then counts them', rowBefore === 'No questions yet' && rowAfter === '3 questions, not started', `${rowBefore} → ${rowAfter}`);
+  const menu = await win.evaluate(() => { App.go('bank'); return [...document.querySelector('#bf select[name=chapter]').children].slice(1).map(o => o.label || o.textContent).join('|'); });
+  check('bank: the filter lists the ten subjects', menu === TEN, menu);
+  await win.selectOption('#bf select[name=chapter]', 'topic:PM');
+  check('bank: filtering by subject', /^3 matches/.test(await win.textContent('#bcount')), await win.textContent('#bcount'));
   await shot(win, '28-home-two-topics', true);
   // a module that isn't in any list: create it from the preview
   await win.click('.tabs button[data-route=import]');

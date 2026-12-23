@@ -57,3 +57,15 @@ test('Ask Claude names the module\'s own topic', () => {
   assert.doesNotMatch(ask('CF-1.6'), /Quantitative|chapter/);
   assert.match(ask('1.4.1'), /for Quantitative Methods, chapter 1\.4 "Probability", module 1\.4\.1/);
 });
+
+test('subjects: all ten, in exam order, with short names, whether or not they are switched on', () => {
+  const s = config.withDefaults(), subs = config.subjects(s);
+  assert.deepEqual(subs.map(t => t.code), ['ETH', 'QM', 'ECO', 'FSA', 'CF', 'EQ', 'FI', 'DER', 'ALT', 'PM']);
+  assert.equal(subs[4].name, 'Corporate Finance');
+  assert.deepEqual([subs[1].chapters.length, subs[1].modules.length, subs[1].active, subs[6].modules.length, subs[6].active], [12, 41, true, 19, false]);
+  assert.equal(subs.reduce((a, t) => a + t.modules.length, 0), config.modules(s.tree).length);
+  // a chapter filed under a topic Settings doesn't know still shows; a subject whose chapters were removed stays listed
+  s.tree = s.tree.filter(c => c.topic !== 'ALT').concat({ topic: 'XX', code: 'X1', name: 'Extra', modules: [{ code: 'X1.1', name: 'One' }] });
+  const more = config.subjects(s);
+  assert.equal(more.length, 11); assert.equal(more[10].modules[0].code, 'X1.1'); assert.deepEqual(more[8].modules, []);
+});

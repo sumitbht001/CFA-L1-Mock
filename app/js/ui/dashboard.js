@@ -6,7 +6,7 @@
 
   App.views.dashboard = function (view) {
     const s = App.settings(), tree = s.tree, today = util.dayKey();
-    const live = tree.filter(c => s.topics.some(t => t.active && t.code === c.topic));   // chapters of the topics that are switched on
+    const subs = config.subjects(s), open = new Set(s.openSubjects || []);
     const studied = config.studiedSet(s), qs = App.data.questions, atts = App.data.attempts.filter(a => a.finished);
     const ms = scoring.moduleStats(qs, App.data.stats, tree);
     const days = scoring.perDay(atts), todayN = days.get(today) || 0, streak = scoring.streak(days, today);
@@ -22,33 +22,52 @@
       resume = `<div class="banner"><div><b>${esc(sess.title)}</b> is still open: ${answered} of ${sess.items.length} answered${sess.timed && sess.parts ? `, ${util.fmtClock(sess.parts[sess.part].remainingMs)} left` : ''}.</div><div class="acts"><button class="btn solid" data-resume>Resume</button><button class="btn ghost" data-discard>Discard</button></div></div>`;
     }
 
+    // One row per subject, always all of them. A row opens to its modules: by chapter when there are several, else by name.
+    const sums = new Map(subs.map(t => [t.code, scoring.sumModules(ms, t.modules.map(m => m.code))]));
+    const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    const subject = (kind, t, o) => `<details class="subj" data-subj="${kind}:${esc(t.code)}" ${open.has(kind + ':' + t.code) ? 'open' : ''}>
+        <summary><span class="sn"><b>${esc(t.name)}</b><small>${o.meta}</small></span><span class="mini" aria-hidden="true">${t.modules.map(m => `<i class="${o.cls(m)}"></i>`).join('')}</span>${o.end}</summary>
+        <div class="sbody">${t.chapters.length ? (t.chapters.length > 1 ? t.chapters.map(o.chapter).join('') : `<div class="mitems">${t.modules.map(o.item).join('')}</div>`) : '<p class="small mute">No modules yet: add them in Settings, under Module tree.</p>'}${o.foot || ''}</div></details>`;
+
     // Heatmap
-    const heat = live.map(c => `<div class="hrow"><div class="hl" title="${esc(c.code + ' ' + c.name)}"><b>${esc(c.code)} ${esc(c.name)}</b></div><div class="hcells">${c.modules.map(m => {
-      const r = ms.get(m.code), locked = !studied.has(m.code);
-      const cls = locked ? 'locked' : R.accClass(r.acc);
-      const txt = locked ? '·' : r.acc == null ? '–' : Math.round(r.acc * 100) + '%';
-      return `<button type="button" class="hc ${cls}" data-drill="${esc(m.code)}" title="${esc(m.code + ' ' + m.name)}${r.answers ? ` · ${r.right}/${r.answers} right` : ''}"><b>${esc(m.code)}</b>${txt}</button>`;
-    }).join('')}</div></div>`).join('');
+    const cell = m => { const r = ms.get(m.code), locked = !studied.has(m.code); return { r, cls: locked ? 'locked' : R.accClass(r.acc), txt: locked ? '·' : r.acc == null ? '–' : Math.round(r.acc * 100) + '%' }; };
+    const tip = m => { const r = ms.get(m.code); return `${m.code} ${m.name}${r.answers ? ` · ${r.right}/${r.answers} right` : r.count ? '' : ' · no questions yet'}`; };
+    const heat = subs.map(t => {
+      const x = sums.get(t.code), first = t.modules[0];
+      return subject('heat', t, {
+        meta: !x.count ? 'No questions yet' : !x.answers ? `${plural(x.count, 'question')}, not started` : `${x.right}/${x.answers} right · ${x.tried} of ${t.modules.length} modules tried`,
+        cls: m => cell(m).cls, end: `<span class="hc ${R.accClass(x.acc)}">${x.acc == null ? '–' : Math.round(x.acc * 100) + '%'}</span>`,
+        chapter: c => `<div class="hrow"><div class="hl" title="${esc(c.code + ' ' + c.name)}"><b>${esc(c.code)} ${esc(c.name)}</b></div><div class="hcells">${c.modules.map(m => { const k = cell(m); return `<button type="button" class="hc ${k.cls}" data-drill="${esc(m.code)}" title="${esc(tip(m))}"><b>${esc(m.code)}</b>${k.txt}</button>`; }).join('')}</div></div>`,
+        item: m => { const k = cell(m); return `<button type="button" class="mitem" data-drill="${esc(m.code)}" title="${esc(tip(m))}"><span class="hc ${k.cls}">${k.txt}</span><span><small>${esc(m.code)}</small>${esc(m.name)}</span></button>`; },
+        foot: first ? `<div class="acts">${x.count ? `<button type="button" class="btn sm solid" data-drillsub="${esc(t.code)}">Drill ${esc(t.name)}</button>` : ''}<button type="button" class="btn sm ${x.count ? 'ghost' : 'solid'}" data-fill="${esc(first.code)}">${x.count ? 'Get more questions' : `Get questions for ${esc(t.name)}`}</button></div>` : ''
+      });
+    }).join('');
 
     // Weakest five
     const weak = scoring.weakest(ms, studied, 5, 3);
     const weakHTML = weak.length ? `<ul class="weak">${weak.map(r => `<li><div><b>${esc(r.code)}</b> ${esc(r.name)}<div class="small mute">${r.right}/${r.answers} right</div></div><span class="chip coral">${Math.round(r.acc * 100)}%</span><button class="btn sm" data-weak="${esc(r.code)}">Drill 10</button></li>`).join('')}</ul>`
       : `<p class="empty">Your weakest modules show here once you have answered three questions in a studied module.</p>`;
 
-    // Trend per chapter (8 weeks)
+    // Trend (8 weeks): one line per subject, then the chapters of subjects that have several
     const trend = scoring.chapterTrend(atts, tree, 8, today);
-    const spark = live.map(c => {
-      const vals = (trend.get(c.code) || []).map(w => w.total ? Math.round(w.right / w.total * 100) : null);
+    const line = (name, chs) => {
+      const vals = Array.from({ length: 8 }, (_, i) => { const w = chs.map(c => trend.get(c.code)[i]), n = w.reduce((a, x) => a + x.total, 0); return n ? Math.round(w.reduce((a, x) => a + x.right, 0) / n * 100) : null; });
       const last = [...vals].reverse().find(v => v != null);
-      return `<div class="sp"><div class="h"><span>${esc(c.code)} ${esc(c.name)}</span><b>${last == null ? '–' : last + '%'}</b></div>${R.chart(R.sparkline(vals))}</div>`;
-    }).join('');
+      return `<div class="sp"><div class="h"><span>${esc(name)}</span><b>${last == null ? '–' : last + '%'}</b></div>${R.chart(R.sparkline(vals))}</div>`;
+    };
+    const spark = `<div class="spark">${subs.map(t => line(t.name, t.chapters)).join('')}</div>${subs.filter(t => t.chapters.length > 1).map(t => `<details class="subch"><summary>${esc(t.name)} by chapter</summary><div class="spark">${t.chapters.map(c => line(c.code + ' ' + c.name, [c])).join('')}</div></details>`).join('')}`;
 
     // Questions per day (30 days)
     const last30 = Array.from({ length: 30 }, (_, i) => { const d = util.addDays(today, i - 29); return { day: d, n: days.get(d) || 0 }; });
 
     // Coverage
-    const target = s.bankTarget, mods = config.modules(live), atTarget = mods.filter(m => ms.get(m.code).count >= target).length;
-    const cov = live.map(c => `<div class="cr"><div class="small"><b>${esc(c.code)}</b> ${esc(c.name)}</div><div class="mods">${c.modules.map(m => { const n = ms.get(m.code).count; return `<button type="button" class="m ${n >= target ? 'full' : ''} hc" data-fill="${esc(m.code)}" title="${esc(m.code + ' ' + m.name)}: ${n} of ${target}"><b>${esc(m.code)}</b><span class="num">${n}/${target}</span><span class="track"><span class="fill" data-w="${Math.min(100, n / target * 100)}"></span></span></button>`; }).join('')}</div></div>`).join('');
+    const target = s.bankTarget, mods = subs.flatMap(t => t.modules), full = m => ms.get(m.code).count >= target, atTarget = mods.filter(full).length;
+    const cov = subs.map(t => subject('cov', t, {
+      meta: `${plural(sums.get(t.code).count, 'question')} · ${t.modules.filter(full).length} of ${t.modules.length} modules at ${target}+`,
+      cls: m => full(m) ? 'a5' : ms.get(m.code).count ? 'some' : 'none', end: `<span class="hc none">${sums.get(t.code).count}</span>`,
+      chapter: c => `<div class="cr"><div class="small"><b>${esc(c.code)}</b> ${esc(c.name)}</div><div class="mods">${c.modules.map(m => { const n = ms.get(m.code).count; return `<button type="button" class="m ${n >= target ? 'full' : ''} hc" data-fill="${esc(m.code)}" title="${esc(m.code + ' ' + m.name)}: ${n} of ${target}"><b>${esc(m.code)}</b><span class="num">${n}/${target}</span><span class="track"><span class="fill" data-w="${Math.min(100, n / target * 100)}"></span></span></button>`; }).join('')}</div></div>`,
+      item: m => { const n = ms.get(m.code).count; return `<button type="button" class="mitem" data-fill="${esc(m.code)}" title="${esc(m.code + ' ' + m.name)}: ${n} of ${target}"><span class="hc ${n >= target ? 'a5' : 'none'}">${n}/${target}</span><span><small>${esc(m.code)}</small>${esc(m.name)}</span></button>`; }
+    })).join('');
 
     // Why I miss (last 4 weeks)
     const mix = scoring.mistakeMix(atts, 28, today), mixMax = Math.max(1, ...Object.values(mix.counts));
@@ -67,7 +86,7 @@
     const lm = atts.find(a => ['quant', 'long', 'full'].includes(a.kind)), lastMock = lm ? { a: lm, sc: scoring.scoreAttempt(lm, tree) } : null;
     const hour = new Date().getHours(), hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
     const dateTxt = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-    const goalLeft = Math.max(0, s.dailyGoal - todayN), plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    const goalLeft = Math.max(0, s.dailyGoal - todayN);
     const plan = [];
     if (due) plan.push(`${plural(due, 'question')} due for review`);
     if (fs.due) plan.push(`${plural(fs.due, 'formula')} due`);
@@ -95,7 +114,7 @@
         <button type="button" class="tile" data-stat="ready" data-go="mocks" title="Weighted accuracy on timed questions (mocks and timed drills). A practice estimate, not a pass prediction: CFA Institute publishes no fixed pass mark."><span class="k">Readiness</span><b class="num">${ready.pct == null ? '–' : ready.pct + '<small>%</small>'}</b><span class="s">${ready.n ? `practice estimate · ${ready.n} timed` : 'take a mock to get one'}</span></button>
       </div>
       <div class="cols dash">
-        <section class="sheet"><div class="sh"><h3>Module heatmap</h3><span class="small mute">Accuracy by module. Click one to drill it.</span></div><div class="heat">${heat}</div>
+        <section class="sheet"><div class="sh"><h3>Module heatmap</h3><span class="small mute">Your ten subjects. Open one to see and drill its modules.</span></div><div class="heat">${heat}</div>
           <div class="keyrow"><span class="hc a1">&lt;50%</span><span class="hc a2">50–59</span><span class="hc a3">60–69</span><span class="hc a4">70–84</span><span class="hc a5">85+</span><span class="hc none">no answers</span><span class="hc locked">not studied</span></div></section>
         <div class="stack">
           <section class="sheet"><h3>Focus next</h3>${weakHTML}</section>
@@ -105,13 +124,19 @@
       </div>
       <section class="sheet insights"><div class="sh"><h3>Progress</h3><div class="tabseg" role="tablist" aria-label="Progress charts">
           <button type="button" role="tab" data-ins="trend" aria-selected="true">Accuracy trend</button><button type="button" role="tab" data-ins="days" aria-selected="false">Questions per day</button><button type="button" role="tab" data-ins="cov" aria-selected="false">Bank coverage</button></div></div>
-        <div data-pane="trend"><div class="spark">${spark}</div><p class="small mute">Last 8 weeks by chapter. Dashed line: 70% practice target.</p></div>
+        <div data-pane="trend">${spark}<p class="small mute">Last 8 weeks by subject. Dashed line: 70% practice target.</p></div>
         <div data-pane="days" hidden>${R.chart(R.dayBars(last30, s.dailyGoal))}<p class="small mute">Last 30 days. Dashed line: your daily goal of ${s.dailyGoal}; blue bars met it.</p></div>
-        <div data-pane="cov" hidden><p class="small">${atTarget} of ${mods.length} modules have ${target}+ questions; ${qs.length} questions in the bank. Click a module to ask Claude for more.</p><div class="cov">${cov}</div></div>
+        <div data-pane="cov" hidden><p class="small">${atTarget} of ${mods.length} modules have ${target}+ questions; ${qs.length} questions in the bank. Open a subject, then click a module to ask Claude for more.</p><div class="cov">${cov}</div></div>
       </section>`;
     R.mountCharts(view);
     App.cleanup = R.unmountCharts;
 
+    // Remember which subjects are open (toggle doesn't bubble, so listen on the way down)
+    view.addEventListener('toggle', e => {
+      const k = e.target.dataset && e.target.dataset.subj; if (!k || open.has(k) === e.target.open) return;
+      if (e.target.open) open.add(k); else open.delete(k);
+      App.saveSettings({ openSubjects: [...open] });
+    }, true);
     view.addEventListener('click', async e => {
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.ins) {
@@ -120,7 +145,8 @@
       } else if (t.dataset.fxgo) App.go('formulas', { mode: 'drill', pool: t.dataset.fxgo });
       else if (t.dataset.go) App.go(t.dataset.go);
       else if (t.dataset.view) App.go('results', { id: t.dataset.view });
-      else if (t.dataset.drill) App.go('drill', { modules: [t.dataset.drill] });
+      else if (t.dataset.drillsub) App.go('drill', { topic: t.dataset.drillsub });
+      else if (t.dataset.drill) App.go(ms.get(t.dataset.drill).count ? 'drill' : 'import', ms.get(t.dataset.drill).count ? { modules: [t.dataset.drill] } : { module: t.dataset.drill });
       else if (t.dataset.weak) App.startDrill({ scope: { type: 'modules', modules: [t.dataset.weak] }, count: 10, order: 'weakest', diff: 'any', timer: false, reveal: 'each', title: 'Weak spot: ' + App.moduleLabel(t.dataset.weak) });
       else if (t.dataset.fill) App.go('import', { module: t.dataset.fill });
       else if (t.hasAttribute('data-resume')) App.resumeSession();

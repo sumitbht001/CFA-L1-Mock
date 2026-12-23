@@ -22,12 +22,12 @@
     const label = code => { const w = config.WHY.find(x => x.code === code); return w ? w.label : code; };
 
     const allRows = () => scoring.missLog(App.data.attempts, App.data.stats);
-    const filtered = rows => rows.filter(r => {
+    const filtered = rows => { const inSubject = F.chapter === 'all' ? null : App.subjectModules(F.chapter); return rows.filter(r => {
       if (F.status === 'open' && r.fixed) return false;
       if (F.why === 'untagged' ? r.why : F.why !== 'all' && r.why !== F.why) return false;
-      if (F.chapter !== 'all' && scoring.chapterFor(s.tree, r.q.module).code !== F.chapter) return false;
+      if (inSubject && !inSubject.has(r.q.module)) return false;
       return true;
-    });
+    }); };
 
     function mixHTML() {
       const mix = scoring.mistakeMix(App.data.attempts, F.period);
@@ -54,7 +54,6 @@
       rows = allRows(); list = filtered(rows);
       const live = list.filter(r => { const q = App.qById(r.qid); return q && !q.reported; });
       fxIds = [...new Set(list.flatMap(r => App.formulasOf(r.q)))];
-      const chapters = s.tree.map(c => `<option value="${esc(c.code)}" ${F.chapter === c.code ? 'selected' : ''}>${esc(c.code + ' ' + c.name)}</option>`).join('');
       const whyOpts = [['all', 'Any reason'], ['untagged', 'Not tagged yet']].concat(config.WHY.map(w => [w.code, w.label]));
       view.innerHTML = `
         <div class="page-h"><h2>Mistake log</h2><p>Every question you missed, newest first. Say why you missed each one and your patterns show up.</p></div>
@@ -68,7 +67,7 @@
         <section class="sheet">
           <div class="filters">
             <label>Reason <select id="fwhy">${whyOpts.map(([v, l]) => `<option value="${esc(v)}" ${F.why === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-            <label>Chapter <select id="fch"><option value="all">All chapters</option>${chapters}</select></label>
+            <label>Subject <select id="fch"><option value="all">All subjects</option>${App.subjectOptions(F.chapter)}</select></label>
             ${App.ui.seg('fst', [['open', 'Still to fix'], ['all', 'Include ones I got right since']], F.status)}
           </div>
           ${rows.length ? (list.length ? `<ul class="mlist">${list.slice(0, F.shown).map(rowHTML).join('')}</ul>${list.length > F.shown ? `<div class="acts"><button class="btn" data-more>Show ${Math.min(PAGE, list.length - F.shown)} more (${list.length - F.shown} left)</button></div>` : ''}`

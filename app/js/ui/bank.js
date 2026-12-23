@@ -15,7 +15,7 @@
         <div class="acts"><button class="btn solid" data-go="import">Import questions</button>${nSamples ? `<button class="btn ghost" data-rmsamples>Remove the ${nSamples} sample questions</button>` : '<button class="btn ghost" data-addsamples>Add the 12 sample questions</button>'}</div></div>
       <section class="sheet">
         <form class="filters" id="bf">
-          <label>Chapter<select name="chapter"><option value="">All chapters</option>${tree.map(c => `<option value="${esc(c.code)}" ${filt.chapter === c.code ? 'selected' : ''}>${esc(c.code + ' ' + c.name)}</option>`).join('')}</select></label>
+          <label>Subject<select name="chapter"><option value="">All subjects</option>${App.subjectOptions(filt.chapter)}</select></label>
           <label>Module<select name="module">${App.moduleOptions(filt.module, { blank: 'All modules' })}</select></label>
           <label>Difficulty<select name="diff"><option value="">Any</option>${Object.entries(config.DIFFS).map(([k, v]) => `<option value="${k}" ${filt.diff === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
           <label>Status<select name="status"><option value="">Any</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${filt.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
@@ -27,13 +27,14 @@
         <div class="acts"><button class="btn ghost" data-more hidden>Show more</button></div>
       </section>`;
     const form = view.querySelector('#bf'), list = view.querySelector('#bl');
+    const order = new Map(config.subjects(s).flatMap(t => t.modules).map((m, i) => [m.code, i]));
 
     const matches = () => {
-      const t = util.norm(filt.text), chMods = filt.chapter ? new Set((tree.find(c => c.code === filt.chapter) || { modules: [] }).modules.map(m => m.code)) : null;
+      const t = util.norm(filt.text), chMods = filt.chapter ? App.subjectModules(filt.chapter) : null;
       return App.data.questions.filter(q => (!chMods || chMods.has(q.module)) && (!filt.module || q.module === filt.module) && (!filt.diff || q.diff === filt.diff)
         && (!filt.status || App.status(q).includes(filt.status))
         && (!t || util.norm([q.q, q.A, q.B, q.C, q.why, q.los, q.note].join(' ')).includes(t)))
-        .sort((a, b) => (a.module < b.module ? -1 : a.module > b.module ? 1 : (a.created || 0) - (b.created || 0)));
+        .sort((a, b) => (order.get(a.module) ?? 1e4) - (order.get(b.module) ?? 1e4) || (a.created || 0) - (b.created || 0));
     };
     const draw = () => {
       const m = matches(), idx = config.moduleIndex(tree);
@@ -48,7 +49,7 @@
     };
     form.addEventListener('input', () => {
       const f = Object.fromEntries(new FormData(form));
-      if (f.chapter !== filt.chapter && f.module) { const c = config.chapterOf(tree, f.module); if (!c || c.code !== f.chapter) { f.module = ''; form.module.value = ''; } }
+      if (f.chapter !== filt.chapter && f.module && f.chapter && !App.subjectModules(f.chapter).has(f.module)) { f.module = ''; form.module.value = ''; }
       filt = { chapter: f.chapter || '', module: f.module || '', diff: f.diff || '', status: f.status || '', text: f.text || '' }; shown = PAGE; draw();
     });
     form.addEventListener('submit', e => e.preventDefault());
