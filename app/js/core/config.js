@@ -1,5 +1,5 @@
-/* The one editable config: topics, exam weights, the QM chapter -> module tree, exam timing and default settings.
-   To switch a topic on later, set active:true here (or tick it in Settings) and add its chapters to the tree. */
+/* The one editable config: topics, exam weights, the chapter -> module tree, exam timing and default settings.
+   Topics other than QM start switched off; importing questions for one (or ticking it in Settings) switches it on. */
 (function (root, name, deps, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory.apply(null, deps.map(function (d) { return require('./' + d + '.js'); }));
   else { root.CFA = root.CFA || {}; root.CFA[name] = factory.apply(null, deps.map(function (d) { return root.CFA[d]; })); }
@@ -24,6 +24,12 @@
 
   const m = (code, name) => ({ code, name });
   const parts = (prefix, n, label) => Array.from({ length: n }, (_, i) => m(prefix + (i + 1), label + ' part ' + (i + 1)));
+  /**
+   * Every topic but QM (which follows the course's own lecture numbers) is one chapter holding CFA Institute's Level I
+   * learning modules, in the order of the 2027 topic outline. Questions are tagged with these codes: add to the end of a
+   * list, never renumber it.
+   */
+  const outline = (topic, name, titles) => ({ topic, code: topic + '-1', name, modules: titles.map((t, i) => m(`${topic}-1.${i + 1}`, t)) });
   const TREE = [
     { topic: 'QM', code: '1.0', name: 'Time Value of Money', modules: [m('1.0.1', 'About Quants, risk aversion'), m('1.0.2', 'Intro to TVM'), m('1.0.3', 'TVM: different compounding frequencies'), m('1.0.5', 'TVM: stated and effective annual rates (SAR, EAR)'), m('1.0.6', 'TVM: annuities, perpetuities'), m('1.0.7', 'Uneven cash flows')] },
     { topic: 'QM', code: '1.1', name: 'Rates and Returns', modules: [m('1.1.1', 'HPR, arithmetic mean, geometric mean'), m('1.1.2', 'Harmonic mean, trimmed mean'), m('1.1.4', 'Time-weighted and money-weighted returns'), m('1.1.5', 'Annualized and other returns'), m('1.1.6', 'Leveraged returns')] },
@@ -36,8 +42,57 @@
     { topic: 'QM', code: '1.8', name: 'Sampling and Estimation', modules: [m('1.8.1', 'Sampling and central limit theorem'), m('1.8.2', 'Point estimates, t-distribution')] },
     { topic: 'QM', code: '1.9', name: 'Hypothesis Testing', modules: parts('1.9.', 5, 'Hypothesis testing') },
     { topic: 'QM', code: '1.9A', name: 'Simple Linear Regression', modules: parts('1.9A.', 4, 'Linear regression') },
-    { topic: 'QM', code: '1.9C', name: 'Big Data', modules: parts('1.9C.', 2, 'Intro to big data') }
+    { topic: 'QM', code: '1.9C', name: 'Big Data', modules: parts('1.9C.', 2, 'Intro to big data') },
+    outline('ECO', 'Economics', [
+      'The Firm and Market Structures', 'Understanding Business Cycles', 'Fiscal Policy', 'Monetary Policy', 'Introduction to Geopolitics',
+      'International Trade', 'Capital Flows and the FX Market', 'Exchange Rate Calculations'
+    ]),
+    outline('FSA', 'Financial Statement Analysis', [
+      'Introduction to Financial Statement Analysis', 'Analyzing Income Statements', 'Analyzing Balance Sheets', 'Analyzing Statements of Cash Flows I',
+      'Analyzing Statements of Cash Flows II', 'Analysis of Inventories', 'Analysis of Long-Term Assets', 'Topics in Long-Term Liabilities and Equity',
+      'Analysis of Income Taxes', 'Financial Reporting Quality', 'Financial Analysis Techniques', 'Introduction to Financial Statement Modeling'
+    ]),
+    outline('CF', 'Corporate Finance', [
+      'Organizational Forms, Corporate Issuer Features, and Ownership', 'Investors and Other Stakeholders', 'Corporate Governance: Conflicts, Mechanisms, Risks, and Benefits',
+      'Working Capital and Liquidity', 'Capital Investments and Capital Allocation', 'Capital Structure', 'Business Models'
+    ]),
+    outline('EQ', 'Equity Investments', [
+      'Equity Instrument Features', 'Equity Jurisdictions, Classes, and the Voting Process', 'Equity Issuance and Trading', 'Sources of Equity Returns',
+      'Introduction to Equity Valuation', 'Discounted Cash Flow (DCF) and Growth Models', 'Relative Value Equity Valuation Approaches',
+      'Financial Statement Forecasting in Equity Valuation', 'Industry and Competitive Analysis', 'Company Analysis: Past, Present, and Future',
+      'Equity Analyst Research Reports', 'The Capital Asset Pricing Model, Market Model, and Other Factor-Based Equity Models'
+    ]),
+    outline('FI', 'Fixed Income', [
+      'Fixed-Income Instrument Features', 'Fixed-Income Cash Flows and Types', 'Fixed-Income Issuance and Trading', 'Fixed-Income Markets for Corporate Issuers',
+      'Fixed-Income Markets for Government Issuers', 'Fixed-Income Bond Valuation: Prices and Yields', 'Yield and Yield Spread Measures for Fixed-Rate Bonds',
+      'Yield and Yield Spread Measures for Floating-Rate Instruments', 'The Term Structure of Interest Rates: Spot, Par, and Forward Curves', 'Interest Rate Risk and Return',
+      'Yield-Based Bond Duration Measures and Properties', 'Yield-Based Bond Convexity and Portfolio Properties', 'Curve-Based and Empirical Fixed-Income Risk Measures',
+      'Credit Risk', 'Credit Analysis for Government Issuers', 'Credit Analysis for Corporate Issuers', 'Fixed-Income Securitization',
+      'Asset-Backed Security (ABS) Instrument and Market Features', 'Mortgage-Backed Security (MBS) Instrument and Market Features'
+    ]),
+    outline('DER', 'Derivatives', [
+      'Derivative Instrument and Derivative Market Features', 'Forward Commitment and Contingent Claim Features and Instruments',
+      'Derivative Benefits, Risks, and Issuer and Investor Uses', 'Arbitrage, Replication, and the Cost of Carry in Pricing Derivatives',
+      'Pricing and Valuation of Forward Contracts and for an Underlying with Varying Maturities', 'Pricing and Valuation of Futures Contracts',
+      'Pricing and Valuation of Interest Rates and Other Swaps', 'Pricing and Valuation of Options', 'Option Replication Using Put–Call Parity',
+      'Valuing a Derivative Using a One-Period Binomial Model'
+    ]),
+    outline('ALT', 'Alternative Investments', [
+      'Alternative Investment Features, Methods, and Structures', 'Alternative Investment Performance and Returns', 'Investments in Private Capital: Equity and Debt',
+      'Real Estate and Infrastructure', 'Natural Resources', 'Hedge Funds', 'Introduction to Digital Assets'
+    ]),
+    outline('PM', 'Portfolio Management', [
+      'Portfolio Risk and Return: Part I', 'Portfolio Risk and Return: Part II', 'Portfolio Management: An Overview',
+      'Basics of Portfolio Planning and Construction', 'The Behavioral Biases of Individuals', 'Introduction to Risk Management'
+    ]),
+    outline('ETH', 'Ethical and Professional Standards', [
+      'Ethics and Trust in the Investment Profession', 'Code of Ethics and Standards of Professional Conduct', 'Guidance for Standard I: Professionalism',
+      'Guidance for Standard II: Integrity of Capital Markets', 'Guidance for Standard III: Duties to Clients', 'Guidance for Standard IV: Duties to Employers',
+      'Guidance for Standard V: Investment Analysis, Recommendations, and Actions', 'Guidance for Standard VI: Conflicts of Interest',
+      'Guidance for Standard VII: Responsibilities as a CFA Institute Member or CFA Candidate', 'Application of the Code and Standards: Level I'
+    ])
   ];
+  const TREE_VERSION = 2;           // 2: every topic has built-in modules (1.4.0). Stored trees from before get them once.
 
   const PACE_SEC = 90;              // 270 minutes / 180 questions
   const EXAM_QUESTIONS = 180;
@@ -66,6 +121,7 @@
     topics: TOPICS,
     weightsVerified: WEIGHTS_VERIFIED,
     tree: TREE,
+    treeVersion: TREE_VERSION,
     timer: { drillTimer: false, reveal: 'each', hideMockTimer: false },
     theme: 'auto',
     reminder: { on: false, time: '19:00' },
@@ -82,9 +138,29 @@
     out.reminder = Object.assign(util.clone(DEFAULT_SETTINGS.reminder), s.reminder || {});
     out.studied = Object.assign(util.clone(DEFAULT_SETTINGS.studied), s.studied || {});
     if (!Array.isArray(out.tree) || !out.tree.length) out.tree = util.clone(TREE);
+    else if ((s.treeVersion || 1) < TREE_VERSION) { const tree = addBuiltIns(out.tree); out.studied = keepStudied(out.studied, out.tree, tree); out.tree = tree; }
+    out.treeVersion = TREE_VERSION;
     if (!Array.isArray(out.topics) || !out.topics.length) out.topics = util.clone(TOPICS);
     else { // keep any topic added to the code later
       for (const t of TOPICS) if (!out.topics.find(x => x.code === t.code)) out.topics.push(util.clone(t));
+    }
+    return out;
+  }
+
+  /**
+   * A stored tree plus the built-in chapters it predates. A topic that already has chapters keeps them as they are; only a
+   * chapter holding nothing but built-in modules (made by an import) is filled up to the whole list.
+   */
+  function addBuiltIns(tree) {
+    const out = util.clone(tree), rank = new Map(TREE.map((c, i) => [c.topic, i]));
+    const codes = new Set(out.flatMap(c => [c.code, ...c.modules.map(x => x.code)]));
+    for (const c of TREE) {
+      if (c.topic === 'QM') continue;
+      const own = chapters(out, c.topic);
+      if (own.length === 1 && own[0].code === c.code && own[0].modules.every(x => c.modules.some(y => y.code === x.code && y.name === x.name))) own[0].modules = util.clone(c.modules);
+      if (own.length || codes.has(c.code) || c.modules.some(x => codes.has(x.code))) continue;
+      const at = out.findIndex(x => (rank.has(x.topic) ? rank.get(x.topic) : Infinity) > rank.get(c.topic));
+      out.splice(at < 0 ? out.length : at, 0, util.clone(c));
     }
     return out;
   }
@@ -100,17 +176,18 @@
   function moduleIndex(tree) { const map = new Map(); for (const mm of modules(tree)) map.set(mm.code, mm); return map; }
   function chapterOf(tree, code) { const c = tree.find(ch => ch.modules.some(x => x.code === code)); return c || null; }
 
-  // Names for modules that question files may bring along before they are in the tree (see planModules).
-  const KNOWN_NAMES = {
-    'PM-1': 'Portfolio Management', 'PM-1.1': 'Portfolio Risk and Return: Part I', 'PM-1.2': 'Portfolio Risk and Return: Part II',
-    'PM-1.3': 'Portfolio Management: An Overview', 'PM-1.4': 'Basics of Portfolio Planning and Construction',
-    'PM-1.5': 'The Behavioral Biases of Individuals', 'PM-1.6': 'Introduction to Risk Management'
+  // Built-in names by code, for modules a question file asks for after they were removed from the tree (see planModules).
+  const KNOWN_NAMES = Object.fromEntries(TREE.flatMap(c => [c, ...c.modules]).map(x => [x.code.toUpperCase(), x.name]));
+  // Other names question files use for a topic: CFA Institute's 2027 names, the older ones and everyday short forms.
+  const TOPIC_ALIASES = {
+    ETH: ['Ethics'], QM: ['Quant', 'Quants'], FSA: ['Financial Reporting and Analysis', 'FRA'], CF: ['Corporate Finance', 'Corporate Issuers', 'CI'],
+    EQ: ['Equities', 'Equity'], DER: ['Derivatives and Risk Management'], ALT: ['Alternatives', 'AI'], PM: ['Portfolio Construction']
   };
   const isCode = s => /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+)+$/i.test(s);
-  /** Topic code for a topic code or name ("pm", "Portfolio Management"), or '' if it isn't one of the exam's topics. */
+  /** Topic code for a topic code or name ("pm", "Portfolio Management", "Portfolio Construction"), or '' if it isn't one of the exam's topics. */
   function topicCode(raw, topics) {
     const s = String(raw == null ? '' : raw).trim(); if (!s) return '';
-    const t = (topics || TOPICS).find(x => x.code.toLowerCase() === s.toLowerCase() || util.norm(x.name) === util.norm(s));
+    const t = (topics || TOPICS).find(x => x.code.toLowerCase() === s.toLowerCase() || [x.name, ...(TOPIC_ALIASES[x.code] || [])].some(n => util.norm(n) === util.norm(s)));
     return t ? t.code : '';
   }
   /** The name to suggest for a module that is about to be created: a known name, the title itself, or nothing for a bare code. */
@@ -188,5 +265,5 @@
     return out;
   }
 
-  return { TOPICS, TREE, WEIGHTS_VERIFIED, PACE_SEC, EXAM_QUESTIONS, MOCKS, PRACTICE_TARGET, LEITNER_DAYS, DIFFS, WHY, DEFAULT_SETTINGS, withDefaults, chapters, modules, moduleIndex, chapterOf, topicCode, suggestName, planModules, looksNew, keepStudied, studiedSet, topicShares };
+  return { TOPICS, TREE, WEIGHTS_VERIFIED, PACE_SEC, EXAM_QUESTIONS, MOCKS, PRACTICE_TARGET, LEITNER_DAYS, DIFFS, WHY, DEFAULT_SETTINGS, TREE_VERSION, withDefaults, chapters, modules, moduleIndex, chapterOf, topicCode, suggestName, planModules, looksNew, keepStudied, studiedSet, topicShares };
 });

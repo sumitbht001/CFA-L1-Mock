@@ -103,12 +103,12 @@ test('backup validation rejects other files', () => {
   assert.match(backup.fileName(new Date(2026, 11, 6, 9, 5, 7)), /^cfa-l1-mock-backup-2026-12-06-090507\.json$/);
 });
 
-test('samples: twelve, one per chapter, unique ids, valid keys', () => {
+test('samples: twelve, one per Quant chapter, unique ids, valid keys', () => {
   const config = require('../app/js/core/config.js');
   const list = samples.list();
   assert.equal(list.length, 12);
   assert.equal(new Set(list.map(q => q.id)).size, 12);
-  assert.deepEqual([...new Set(list.map(q => config.chapterOf(config.TREE, q.module).code))], config.TREE.map(c => c.code));
+  assert.deepEqual([...new Set(list.map(q => config.chapterOf(config.TREE, q.module).code))], config.chapters(config.TREE, 'QM').map(c => c.code));
   for (const q of list) { assert.ok(['A', 'B', 'C'].includes(q.ans)); assert.equal(q.source, 'sample'); assert.ok(!q.wrong[q.ans]); }
   assert.equal(util.esc(list[9].q).includes('&#39;'), true);
 });

@@ -6,6 +6,7 @@
 
   App.views.dashboard = function (view) {
     const s = App.settings(), tree = s.tree, today = util.dayKey();
+    const live = tree.filter(c => s.topics.some(t => t.active && t.code === c.topic));   // chapters of the topics that are switched on
     const studied = config.studiedSet(s), qs = App.data.questions, atts = App.data.attempts.filter(a => a.finished);
     const ms = scoring.moduleStats(qs, App.data.stats, tree);
     const days = scoring.perDay(atts), todayN = days.get(today) || 0, streak = scoring.streak(days, today);
@@ -22,7 +23,7 @@
     }
 
     // Heatmap
-    const heat = tree.filter(c => c.topic === 'QM').map(c => `<div class="hrow"><div class="hl" title="${esc(c.code + ' ' + c.name)}"><b>${esc(c.code)} ${esc(c.name)}</b></div><div class="hcells">${c.modules.map(m => {
+    const heat = live.map(c => `<div class="hrow"><div class="hl" title="${esc(c.code + ' ' + c.name)}"><b>${esc(c.code)} ${esc(c.name)}</b></div><div class="hcells">${c.modules.map(m => {
       const r = ms.get(m.code), locked = !studied.has(m.code);
       const cls = locked ? 'locked' : R.accClass(r.acc);
       const txt = locked ? '·' : r.acc == null ? '–' : Math.round(r.acc * 100) + '%';
@@ -36,7 +37,7 @@
 
     // Trend per chapter (8 weeks)
     const trend = scoring.chapterTrend(atts, tree, 8, today);
-    const spark = tree.filter(c => c.topic === 'QM').map(c => {
+    const spark = live.map(c => {
       const vals = (trend.get(c.code) || []).map(w => w.total ? Math.round(w.right / w.total * 100) : null);
       const last = [...vals].reverse().find(v => v != null);
       return `<div class="sp"><div class="h"><span>${esc(c.code)} ${esc(c.name)}</span><b>${last == null ? '–' : last + '%'}</b></div>${R.chart(R.sparkline(vals))}</div>`;
@@ -46,8 +47,8 @@
     const last30 = Array.from({ length: 30 }, (_, i) => { const d = util.addDays(today, i - 29); return { day: d, n: days.get(d) || 0 }; });
 
     // Coverage
-    const target = s.bankTarget, mods = config.modules(tree, 'QM'), atTarget = mods.filter(m => ms.get(m.code).count >= target).length;
-    const cov = tree.filter(c => c.topic === 'QM').map(c => `<div class="cr"><div class="small"><b>${esc(c.code)}</b> ${esc(c.name)}</div><div class="mods">${c.modules.map(m => { const n = ms.get(m.code).count; return `<button type="button" class="m ${n >= target ? 'full' : ''} hc" data-fill="${esc(m.code)}" title="${esc(m.code + ' ' + m.name)}: ${n} of ${target}"><b>${esc(m.code)}</b><span class="num">${n}/${target}</span><span class="track"><span class="fill" data-w="${Math.min(100, n / target * 100)}"></span></span></button>`; }).join('')}</div></div>`).join('');
+    const target = s.bankTarget, mods = config.modules(live), atTarget = mods.filter(m => ms.get(m.code).count >= target).length;
+    const cov = live.map(c => `<div class="cr"><div class="small"><b>${esc(c.code)}</b> ${esc(c.name)}</div><div class="mods">${c.modules.map(m => { const n = ms.get(m.code).count; return `<button type="button" class="m ${n >= target ? 'full' : ''} hc" data-fill="${esc(m.code)}" title="${esc(m.code + ' ' + m.name)}: ${n} of ${target}"><b>${esc(m.code)}</b><span class="num">${n}/${target}</span><span class="track"><span class="fill" data-w="${Math.min(100, n / target * 100)}"></span></span></button>`; }).join('')}</div></div>`).join('');
 
     // Why I miss (last 4 weeks)
     const mix = scoring.mistakeMix(atts, 28, today), mixMax = Math.max(1, ...Object.values(mix.counts));

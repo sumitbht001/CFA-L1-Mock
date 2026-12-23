@@ -96,9 +96,7 @@ test('chapter mix spreads across the chapter\'s modules; difficulty filter appli
 });
 
 test('full mock: 180 questions by topic weight in two sessions of 90', () => {
-  const tree = config.TREE.slice();
-  for (const t of config.TOPICS) if (t.code !== 'QM') tree.push({ topic: t.code, code: t.code + '.1', name: t.name, modules: [{ code: t.code + '.1.1', name: 'm1' }, { code: t.code + '.1.2', name: 'm2' }] });
-  const s = settings({ tree, topics: config.TOPICS.map(t => Object.assign({}, t, { active: true })) });
+  const tree = config.TREE, s = settings({ topics: config.TOPICS.map(t => Object.assign({}, t, { active: true })) });
   const r = A.assembleFull({ questions: bank(30, tree), stats: [], settings: s, rand: util.rng(9) });
   assert.equal(r.items.length, 180);
   assert.equal(new Set(r.items.map(q => q.id)).size, 180);

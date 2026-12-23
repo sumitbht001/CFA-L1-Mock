@@ -2,18 +2,21 @@
 (function (root, name, deps, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory.apply(null, deps.map(function (d) { return require('./' + d + '.js'); }));
   else { root.CFA = root.CFA || {}; root.CFA[name] = factory.apply(null, deps.map(function (d) { return root.CFA[d]; })); }
-})(this, 'prompt', ['config'], function (config) {
+})(this, 'prompt', ['util', 'config'], function (util, config) {
   'use strict';
   const DIFF_TEXT = { warm: 'warm-up: single-step questions on core definitions, relationships and formulas', exam: 'exam level: like the real exam, many need two or three steps', hard: 'hard: multi-step, with subtle distractors from the tougher corners of the module' };
 
   /** Ready-to-paste prompt asking Claude for new questions in the import format. */
   function askForMore(o) {
     const mod = config.moduleIndex(o.tree).get(o.module) || { code: o.module, name: '', chapter: '', chapterName: '' };
-    const diff = o.diff || 'exam', fx = o.formulas || [];
-    const example = JSON.stringify({ topic: 'QM', module: mod.code, los: 'short learning outcome', diff, q: 'question stem', A: 'choice A', B: 'choice B', C: 'choice C', ans: 'B', why: 'why B is right, with the full working', wrong: { A: 'the mistake behind A', C: 'the mistake behind C' }, keys: 'N=10 → I/Y=5 → PMT=50 → FV=1000 → CPT PV', ...(fx.length ? { formulas: [fx[0].id] } : {}) });
+    const diff = o.diff || 'exam', fx = o.formulas || [], topic = mod.topic || 'QM';
+    const topicName = (config.TOPICS.find(t => t.code === topic) || { name: topic }).name;
+    // A topic's single built-in chapter carries the topic's own name: don't say it twice.
+    const chapter = mod.chapter && !util.norm(topicName).includes(util.norm(mod.chapterName)) ? `, chapter ${mod.chapter} "${mod.chapterName}"` : '';
+    const example = JSON.stringify({ topic, module: mod.code, los: 'short learning outcome', diff, q: 'question stem', A: 'choice A', B: 'choice B', C: 'choice C', ans: 'B', why: 'why B is right, with the full working', wrong: { A: 'the mistake behind A', C: 'the mistake behind C' }, keys: 'N=10 → I/Y=5 → PMT=50 → FV=1000 → CPT PV', ...(fx.length ? { formulas: [fx[0].id] } : {}) });
     const avoid = (o.existing || []).slice(0, 60).map(s => '- ' + String(s).replace(/\s+/g, ' ').slice(0, 120));
     return [
-      `Write ${o.count} CFA Program Level I practice questions for Quantitative Methods, chapter ${mod.chapter} "${mod.chapterName}", module ${mod.code} "${mod.name}".`,
+      `Write ${o.count} CFA Program Level I practice questions for ${topicName}${chapter}, module ${mod.code} "${mod.name}".`,
       `Difficulty: ${DIFF_TEXT[diff]}.`,
       '',
       'Rules:',

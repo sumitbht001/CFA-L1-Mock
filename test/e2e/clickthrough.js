@@ -424,19 +424,20 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   await win.click('[data-save]');
   await win.waitForSelector('[data-drillnew]');
   check('pack: saved into the fresh bank', (await win.evaluate(() => App.data.questions.length)) === 12 + wantReady);
-  // questions for a topic that isn't set up yet: create its modules from the preview
+  // questions for a topic that is switched off: its modules are built in, and saving switches it on
+  const homeRows = () => win.evaluate(() => { App.go('dashboard'); return [...document.querySelectorAll('.heat .hl')].map(x => x.title.split(' ')[0]).join(); });
+  const rowsBefore = await homeRows();
   await win.click('.tabs button[data-route=import]');
   await win.fill('#paste', ['PM-1.1', 'PM-1.2', 'PM-1.2'].map((m, i) => JSON.stringify({ topic: 'PM', module: m, q: `New topic question ${i}?`, formulas: i ? ['capm'] : [], A: 'one', B: 'two', C: 'three', ans: 'A', why: 'because' })).join('\n'));
   await win.click('[data-preview]');
-  await win.waitForSelector('[data-applyremap]');
-  const mk = { btn: await win.textContent('[data-applyremap]'), to: await win.inputValue('[data-remap="0"]'), name: await win.inputValue('[data-newname="0"]') };
-  check('import: a new topic offers to create its modules, not file them under Quant', mk.btn === 'Create these 2 modules' && mk.to === '__new__' && mk.name === 'Portfolio Risk and Return: Part I', JSON.stringify(mk));
-  await shot(win, '27-import-create-modules', true);
-  await win.click('[data-applyremap]');
-  await win.waitForFunction(() => /3 ready to save/.test(document.querySelector('#pv .sum').textContent));
+  await win.waitForSelector('#pv .sum');
+  const pre = await win.textContent('#pv');
+  check('import: questions for another topic are ready at once, and it says the topic will be switched on', /3 ready to save/.test(pre) && !/unknown/i.test(pre) && /switches on Portfolio Management/.test(pre));
+  await shot(win, '27-import-other-topic', true);
   await win.click('[data-save]');
   await win.waitForSelector('[data-drillnew]');
-  const pm = await win.evaluate(() => ({ n: App.data.questions.filter(q => q.topic === 'PM').length, on: App.settings().topics.find(t => t.code === 'PM').active, mods: App.settings().tree.find(c => c.code === 'PM-1').modules.map(m => m.code).join() }));
+  const pm = await win.evaluate(() => ({ n: App.data.questions.filter(q => q.topic === 'PM').length, on: App.settings().topics.filter(t => t.active).map(t => t.code).join() }));
+  check('import: questions saved and only their topic switched on', pm.n === 3 && pm.on === 'QM,PM', JSON.stringify(pm));
   // each solution shows its own question's formulas, in a drill and for attempts saved without the list
   await win.click('[data-drillnew]');
   await dlg(win, 'start');   // 10 asked for, 3 there
@@ -451,7 +452,33 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   check('drill: formula buttons are the question\'s own', items.length === 3 && chips['New topic question 0?'] === '' && chips['New topic question 1?'] === 'capm' && chips['New topic question 2?'] === 'capm', JSON.stringify(chips));
   const old = await win.evaluate(() => { const q = Object.assign({}, App.data.questions.find(x => x.q === 'New topic question 1?')); delete q.formulas; return App.formulaChips(q); });
   check('older attempts: formula buttons come from the bank', /data-fx="capm"/.test(old));
-  check('import: modules created, topic switched on, questions saved', pm.n === 3 && pm.on && pm.mods === 'PM-1.1,PM-1.2', JSON.stringify(pm));
+  await win.evaluate(() => App.clearSession());
+  const rowsAfter = await homeRows();
+  check('home: the heatmap gains the topic once it is on', !/PM-1/.test(rowsBefore) && rowsAfter === rowsBefore + ',PM-1', rowsAfter);
+  await shot(win, '28-home-two-topics', true);
+  // a module that isn't in any list: create it from the preview
+  await win.click('.tabs button[data-route=import]');
+  await win.fill('#paste', JSON.stringify({ topic: 'Equities', module: 'Market Organization and Structure', q: 'Old equity question?', A: 'one', B: 'two', C: 'three', ans: 'A', why: 'because' }));
+  await win.click('[data-preview]');
+  await win.waitForSelector('[data-applyremap]');
+  const mk = { btn: await win.textContent('[data-applyremap]'), to: await win.inputValue('[data-remap="0"]'), name: await win.inputValue('[data-newname="0"]'), where: /Will be EQ-1\.13/.test(await win.textContent('#pv')) };
+  check('import: an unknown module can be created in its topic', mk.btn === 'Create this module' && mk.to === '__new__' && mk.name === 'Market Organization and Structure' && mk.where, JSON.stringify(mk));
+  await shot(win, '29-import-create-module', true);
+  await win.click('[data-applyremap]');
+  await win.waitForFunction(() => /1 ready to save/.test(document.querySelector('#pv .sum').textContent));
+  await win.click('[data-save]');
+  await win.waitForSelector('[data-drillnew]');
+  check('import: the new module is saved in its topic', await win.evaluate(() => App.data.questions.some(q => q.module === 'EQ-1.13' && q.topic === 'EQ') && App.settings().topics.find(t => t.code === 'EQ').active));
+  // settings saved by an older version (Quant only, no version mark): every topic's modules arrive, nothing else moves
+  await win.evaluate(async () => {
+    const s = JSON.parse(JSON.stringify(App.settings())); delete s.treeVersion;
+    s.tree = s.tree.filter(c => c.topic === 'QM'); s.tree[0].name = 'My own name'; s.dailyGoal = 17; s.topics.forEach(t => { t.active = t.code === 'QM'; });
+    await CFA.db.setKV('settings', s);
+  });
+  await win.reload();
+  await win.waitForFunction(() => window.__cfaReady === true);
+  const up = await win.evaluate(() => { const s = App.settings(); return { chapters: s.tree.filter(c => c.topic !== 'QM').map(c => c.code + ':' + c.modules.length).join(), first: s.tree[0].name, goal: s.dailyGoal, on: s.topics.filter(t => t.active).map(t => t.code).join(), qs: App.data.questions.length }; });
+  check('upgrade: every topic has its modules; names, settings and questions are kept', up.chapters === 'ECO-1:8,FSA-1:12,CF-1:7,EQ-1:12,FI-1:19,DER-1:10,ALT-1:7,PM-1:6,ETH-1:10' && up.first === 'My own name' && up.goal === 17 && up.on === 'QM' && up.qs === 12 + wantReady + 4, JSON.stringify(up));
   const errs2 = win.errors.filter(e => !/Content Security Policy/.test(e));
   check('fresh app: no console errors', errs2.length === 0, errs2.join(' | '));
   await app.close();

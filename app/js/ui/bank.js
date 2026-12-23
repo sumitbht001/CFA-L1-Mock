@@ -113,7 +113,9 @@
     });
     if (!v) return false;
     if (v.wrong[v.ans]) delete v.wrong[v.ans];
-    await App.putQuestions([v]); App.toast('Saved');
+    await App.putQuestions([v]);
+    const on = v.topic !== q.topic ? await App.switchOnFor([v]) : [];
+    App.toast(on.length ? `Saved. ${on[0]} is switched on.` : 'Saved');
     return true;
   }
   App.editQuestion = editQuestion;

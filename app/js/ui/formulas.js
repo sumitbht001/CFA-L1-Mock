@@ -94,7 +94,7 @@
       const mods = fx.modulesFor(fid).filter(inTree);
       const where = mods.length
         ? `<p>Questions in ${mods.map(m => `<b>${esc(App.moduleLabel(m))}</b>`).join(', ')} link here by themselves. Ask Claude for some: the prompt asks it to tag each question with the formulas it uses.</p>`
-        : `<p>Your bank's study tree covers Quantitative Methods so far. Questions on ${esc(f.t || 'this topic')} link here when their import line says which formula they use, like <code>"formulas": ["${esc(fid)}"]</code>.</p>`;
+        : `<p>Only Quantitative Methods questions link to formulas by module. Questions on ${esc(f.t || 'this topic')} link here when their import line says which formula they use, like <code>"formulas": ["${esc(fid)}"]</code>.</p>`;
       const v = await App.dialog({ title: 'No questions use this formula yet', body: where, buttons: [{ label: 'Close', value: 'cancel', cls: mods.length ? 'ghost' : 'solid' }].concat(mods.length ? [{ label: 'Ask Claude for questions', value: 'fill', cls: 'solid' }] : []) });
       if (v === 'fill') App.go('import', { module: mods[0] });
       return;

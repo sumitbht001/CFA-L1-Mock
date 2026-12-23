@@ -4,7 +4,7 @@ const { parseImport, extract } = require('../app/js/core/parser.js');
 const config = require('../app/js/core/config.js');
 const util = require('../app/js/core/util.js');
 
-const tree = config.TREE;
+const tree = config.TREE, quantOnly = tree.filter(c => c.topic === 'QM');   // quantOnly: a tree whose other chapters were removed
 const line = (o) => JSON.stringify(Object.assign({ topic: 'QM', module: '1.1.4', los: 'TWR vs MWR', diff: 'exam', q: 'Stem one?', A: 'a1', B: 'b1', C: 'c1', ans: 'B', why: 'because', wrong: { A: 'x', C: 'y' }, keys: '' }, o));
 
 test('valid JSON Lines import with stable ids', () => {
@@ -69,7 +69,7 @@ test('unknown module codes get the closest suggestion; remapping fixes them', ()
 
 test('modules a file asks for can be created: codes make their chapter, names come along, the topic switches on', () => {
   const text = ['PM-1.2', 'PM-1.1', 'PM-1.10', 'PM-1.2'].map((m, i) => line({ q: `P${i}?`, topic: 'PM', module: m })).join('\n');
-  const r = parseImport(text, { tree });
+  const tree = quantOnly, r = parseImport(text, { tree });
   assert.equal(r.valid.length, 0);
   assert.deepEqual(r.unknown.map(u => [u.raw, u.topic, u.lines.length]), [['PM-1.2', 'PM', 2], ['PM-1.1', 'PM', 1], ['PM-1.10', 'PM', 1]]);
   assert.ok(r.unknown.every(u => config.looksNew(u.raw, u.suggestion)), 'PM modules are never pre-filed under Quant');
@@ -89,7 +89,7 @@ test('modules a file asks for can be created: codes make their chapter, names co
 
 test('modules given by title get the next free code in their topic; an unclear topic is marked as a guess', () => {
   const text = [line({ q: 'F1?', topic: 'Financial Statement Analysis', module: 'Analyzing Balance Sheets' }), line({ q: 'F2?', topic: 'fsa', module: 'Analyzing Income Statements' }), line({ q: 'F3?', topic: '', module: 'Mystery Reading' })].join('\n');
-  const r = parseImport(text, { tree });
+  const tree = quantOnly, r = parseImport(text, { tree });
   const plan = config.planModules(tree, config.TOPICS, r.unknown);
   assert.deepEqual(plan.added.map(a => [a.code, a.name, a.guessed]), [['FSA-1.1', 'Analyzing Balance Sheets', false], ['FSA-1.2', 'Analyzing Income Statements', false], ['QM-1.1', 'Mystery Reading', true]]);
   const r2 = parseImport(text, { tree: plan.tree, remap: plan.remap });
@@ -102,7 +102,20 @@ test('modules given by title get the next free code in their topic; an unclear t
 test('slips still point to the module they look like', () => {
   const at = m => parseImport(line({ q: 'S?', module: m }), { tree }).unknown[0];
   for (const m of ['1.4.9', 'Time-wieghted and mony-weighted returnes']) { const u = at(m); assert.ok(u && !config.looksNew(u.raw, u.suggestion), m); }
-  const u = at('Corporate Governance'); assert.ok(config.looksNew(u.raw, u.suggestion));
+  const u = at('Market Organization and Structure'); assert.ok(config.looksNew(u.raw, u.suggestion), 'a 2026 module that 2027 dropped is offered as new');
+});
+
+test('every topic is ready for imports: codes, titles, titles after a code and topic names all find their module', () => {
+  const rows = [
+    ['ECO', 'ECO-1.4', 'ECO-1.4'], ['Economics', 'Monetary Policy', 'ECO-1.4'], ['FSA', 'FSA-1.3 Balance sheets', 'FSA-1.3'], ['Financial Reporting and Analysis', 'Inventories', 'FSA-1.6'],
+    ['Corporate Issuers', 'Capital Structure', 'CF-1.6'], ['Equities', 'Discounted Cash Flow and Growth Models', 'EQ-1.6'], ['FI', 'fi-1.19', 'FI-1.19'], ['Fixed Income', 'Credit Risk', 'FI-1.14'],
+    ['Derivatives and Risk Management', 'Option Replication Using Put-Call Parity', 'DER-1.9'], ['ALT', 'Hedge Funds', 'ALT-1.6'], ['Portfolio Construction', 'PM-1.1', 'PM-1.1'],
+    ['Ethics', 'Standard III: Duties to Clients', 'ETH-1.5'], ['ETH', 'ETH-1.10', 'ETH-1.10']
+  ];
+  const r = parseImport(rows.map(([topic, module], i) => line({ q: `T${i}?`, topic, module })).join('\n'), { tree });
+  assert.deepEqual(r.unknown.map(u => u.raw + ' > ' + JSON.stringify(u.suggestion)), []);
+  assert.deepEqual(r.valid.map(q => q.module), rows.map(x => x[2]));
+  assert.ok(r.valid.every(q => q.module.startsWith(q.topic + '-')));
 });
 
 test('a topic that was fully studied stays fully studied when it gains a module', () => {

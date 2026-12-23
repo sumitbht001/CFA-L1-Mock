@@ -117,8 +117,9 @@
     const s = String(raw == null ? '' : raw).trim(); if (!s) return null;
     const mods = config.modules(tree), near = topic ? mods.filter(x => x.topic === topic) : mods, low = s.toLowerCase(), ns = util.norm(s);
     let hit = mods.find(x => x.code.toLowerCase() === low);
-    if (!hit) { const lead = s.match(/^([0-9][0-9a-z]*(?:\.[0-9a-z]+)+)/i); if (lead) hit = mods.find(x => x.code.toLowerCase() === lead[1].toLowerCase()); }
+    if (!hit) { const lead = s.match(/^((?:[a-z]+-)?[0-9][0-9a-z]*(?:\.[0-9a-z]+)+)/i); if (lead) hit = mods.find(x => x.code.toLowerCase() === lead[1].toLowerCase()); }
     if (!hit) hit = mods.find(x => util.norm(x.name) === ns || util.norm(x.code + ' ' + x.name) === ns);
+    if (!hit) { const plain = t => util.norm(t.replace(/\([A-Z]{2,5}\)/g, '')), ps = plain(s); hit = mods.find(x => plain(x.name) === ps); }   // "(DCF)", "(ABS)" and the like are often left out
     if (!hit) { const inc = near.filter(x => ns.length > 3 && (util.norm(x.name).includes(ns) || ns.includes(util.norm(x.name)))); if (inc.length === 1) hit = inc[0]; }
     if (hit) return { code: hit.code };
     return { unknown: s, suggestion: suggestModule(s, near) };

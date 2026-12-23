@@ -1,0 +1,59 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const config = require('../app/js/core/config.js');
+const prompt = require('../app/js/core/prompt.js');
+const util = require('../app/js/core/util.js');
+
+const quant = () => util.clone(config.chapters(config.TREE, 'QM'));
+const codes = (tree, topic) => config.modules(tree, topic).map(m => m.code);
+const summary = tree => tree.filter(c => c.topic !== 'QM').map(c => c.code).join();
+
+test('built-in modules: every topic has its list, codes are unique and follow the outline', () => {
+  const n = Object.fromEntries(config.TOPICS.map(t => [t.code, config.modules(config.TREE, t.code).length]));
+  delete n.QM;   // Quant follows the course's lecture numbers; CFA Institute counts 11 learning modules there
+  assert.deepEqual(n, { ETH: 10, ECO: 8, FSA: 12, CF: 7, EQ: 12, FI: 19, DER: 10, ALT: 7, PM: 6 });
+  assert.equal(Object.values(n).reduce((a, b) => a + b, 0) + 11, 102, 'the 2027 Level I curriculum has 102 learning modules');
+  const all = config.modules(config.TREE);
+  assert.equal(new Set(all.map(m => m.code)).size, all.length);
+  assert.equal(new Set(all.map(m => util.norm(m.name))).size, all.length, 'no two modules share a name, so a title finds one module');
+  for (const c of config.TREE) if (c.topic !== 'QM') c.modules.forEach((m, i) => assert.equal(m.code, `${c.topic}-1.${i + 1}`));
+  assert.deepEqual(config.TOPICS.filter(t => t.active).map(t => t.code), ['QM'], 'a new install starts with Quant only');
+});
+
+test('upgrade: a stored tree from before gets the other topics once, and nothing it had changes', () => {
+  const tree = quant(); tree[0].name = 'My TVM'; tree[1].modules.pop();
+  const s = { tree, studied: { QM: '1.4.1' }, topics: util.clone(config.TOPICS), dailyGoal: 12 }, before = JSON.stringify(s);
+  const out = config.withDefaults(s);
+  assert.equal(JSON.stringify(s), before, 'input untouched');
+  assert.deepEqual(out.tree.slice(0, tree.length), tree);
+  assert.equal(summary(out.tree), 'ECO-1,FSA-1,CF-1,EQ-1,FI-1,DER-1,ALT-1,PM-1,ETH-1');
+  assert.deepEqual([out.studied, out.dailyGoal, out.treeVersion], [{ QM: '1.4.1' }, 12, config.TREE_VERSION]);
+  assert.deepEqual(out.topics, s.topics, 'no topic is switched on by itself');
+  // chapters removed later stay removed
+  out.tree = out.tree.filter(c => c.topic !== 'ALT');
+  assert.equal(summary(config.withDefaults(out).tree), 'ECO-1,FSA-1,CF-1,EQ-1,FI-1,DER-1,PM-1,ETH-1');
+});
+
+test('upgrade: chapters made by hand or by an import are kept; one made only of built-in modules is completed', () => {
+  const pm = { topic: 'PM', code: 'PM-1', name: 'Portfolio Management', modules: [{ code: 'PM-1.2', name: 'Portfolio Risk and Return: Part II' }, { code: 'PM-1.1', name: 'Portfolio Risk and Return: Part I' }] };
+  const fsa = { topic: 'FSA', code: 'FSA-1', name: 'FSA', modules: [{ code: 'FSA-1.1', name: 'Analyzing Balance Sheets' }] };
+  const eq = { topic: 'EQ', code: 'E1', name: 'Mine', modules: [{ code: 'E1.1', name: 'Shares' }] };
+  const eco = { topic: 'QM', code: 'X', name: 'Odd one', modules: [{ code: 'ECO-1.2', name: 'Taken' }] };
+  const out = config.withDefaults({ tree: [...quant(), eco, pm, fsa, eq], studied: { QM: '', PM: 'PM-1.1', FSA: 'FSA-1.1' } });
+  assert.deepEqual(codes(out.tree, 'PM'), codes(config.TREE, 'PM'));
+  assert.equal(out.studied.PM, 'PM-1.6', 'fully studied before, fully studied after');
+  assert.deepEqual(out.tree.find(c => c.topic === 'FSA'), fsa); assert.equal(out.studied.FSA, 'FSA-1.1');
+  assert.deepEqual(config.chapters(out.tree, 'EQ'), [eq]);
+  assert.equal(config.chapters(out.tree, 'ECO').length, 0, 'a code that is already taken is never used twice');
+  const all = codes(out.tree); assert.equal(new Set(all).size, all.length);
+  assert.equal(config.modules(out.tree, 'FI').length, 19);
+});
+
+test('Ask Claude names the module\'s own topic', () => {
+  const ask = module => prompt.askForMore({ tree: config.TREE, module, count: 5 });
+  assert.match(ask('FI-1.11'), /practice questions for Fixed Income, module FI-1\.11 "Yield-Based Bond Duration Measures and Properties"/);
+  assert.match(ask('FI-1.11'), /"topic":"FI","module":"FI-1\.11"/);
+  assert.doesNotMatch(ask('CF-1.6'), /Quantitative|chapter/);
+  assert.match(ask('1.4.1'), /for Quantitative Methods, chapter 1\.4 "Probability", module 1\.4\.1/);
+});

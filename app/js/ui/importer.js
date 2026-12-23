@@ -18,7 +18,7 @@
           <div class="row"><label class="small" for="defMod">Module for lines without one</label><select id="defMod">${App.moduleOptions(want, { blank: 'None: such lines are errors' })}</select></div>
           <div class="acts"><button class="go" data-preview>Preview</button>${App.api ? '<button class="btn" data-openfile>Open a file…</button>' : ''}<button class="btn ghost" data-clear>Clear</button></div>
           <div id="pv"></div>
-          <details><summary>Format</summary><p class="small">Required: <b>module</b>, <b>q</b>, <b>A</b>, <b>B</b>, <b>C</b>, <b>ans</b>, <b>why</b>. Optional: topic (default QM), los, diff (warm, exam or hard; default exam), wrong, keys, id, source. Module can be a code like 1.1.4 or a module name; the preview offers to create any it doesn’t know.</p><pre class="prompt">${esc(EXAMPLE)}</pre></details>
+          <details><summary>Format</summary><p class="small">Required: <b>module</b>, <b>q</b>, <b>A</b>, <b>B</b>, <b>C</b>, <b>ans</b>, <b>why</b>. Optional: topic, los, diff (warm, exam or hard; default exam), wrong, keys, id, source. Module can be a code like 1.1.4 or a module name; the preview offers to create any it doesn’t know.</p><pre class="prompt">${esc(EXAMPLE)}</pre></details>
         </section>
         <section class="sheet">
           <h3>Ask Claude for more</h3>
@@ -81,7 +81,9 @@
       const errors = p.errors.length ? `<h3>Errors (not imported)</h3><ul class="plist" data-list="errors">${p.errors.map(e => `<li><span class="ln">line ${e.line}</span><span>${esc(e.reason)}</span></li>`).join('')}</ul>` : '';
       const dups = p.duplicates.length ? `<h3>Duplicates (skipped)</h3><ul class="plist" data-list="duplicates">${p.duplicates.map(d => `<li><span class="ln">line ${d.line}</span><span class="st">${esc(d.stem.slice(0, 140))}</span><span class="small mute">${esc(d.where)}</span></li>`).join('')}</ul>` : '';
       const valid = p.valid.length ? `<h3>Ready to save</h3><ul class="plist" data-list="valid">${p.valid.map(q => `<li><span class="ln">line ${q._line}</span><span class="chip">${esc(q.module)}</span><span class="chip">${esc(q.diff)}</span><span class="st">${esc(q.q.slice(0, 140))}</span><span class="small">key ${esc(q.ans)}</span></li>`).join('')}</ul>` : '';
-      pv.innerHTML = `${chips}${errors}${unknown}${dups}${valid}<div class="acts"><button class="go" data-save ${p.valid.length ? '' : 'disabled'}>Save ${p.valid.length} question${p.valid.length === 1 ? '' : 's'}</button></div>`;
+      const off = App.offTopics(p.valid);
+      const turnOn = off.length ? `<p class="small">Saving also switches on ${esc(off.join(', '))}, so ${off.length === 1 ? 'it shows' : 'they show'} on Home and in drills.</p>` : '';
+      pv.innerHTML = `${chips}${errors}${unknown}${dups}${valid}${turnOn}<div class="acts"><button class="go" data-save ${p.valid.length ? '' : 'disabled'}>Save ${p.valid.length} question${p.valid.length === 1 ? '' : 's'}</button></div>`;
     };
 
     view.addEventListener('click', async e => {
@@ -113,9 +115,10 @@
         const list = preview.valid.map(q => { const c = Object.assign({}, q); delete c._line; return c; });
         b.disabled = true;
         await App.putQuestions(list);
-        let note = '';
-        try { const r = await App.backupNow('import'); note = r && r.ok ? ' Backup written.' : ' Backup could not be written.'; } catch (err) { note = ' Backup could not be written.'; }
-        App.toast(`Saved ${list.length} question${list.length === 1 ? '' : 's'}.${note}`, note.includes('not'));
+        const on = await App.switchOnFor(list);
+        let note = on.length ? ` ${on.join(', ')} ${on.length === 1 ? 'is' : 'are'} switched on.` : '';
+        try { const r = await App.backupNow('import'); note += r && r.ok ? ' Backup written.' : ' Backup could not be written.'; } catch (err) { note += ' Backup could not be written.'; }
+        App.toast(`Saved ${list.length} question${list.length === 1 ? '' : 's'}.${note}`, note.includes('could not'));
         draft = ''; ta.value = ''; remap = {}; fresh = {}; preview = null;
         const mods = [...new Set(list.map(q => q.module))];
         $('#pv').innerHTML = `<p class="note">Saved ${list.length} into ${mods.map(esc).join(', ')}.${esc(note)}</p><div class="acts"><button class="btn sm" data-drillnew="${esc(mods.join(','))}">Drill them now</button><button class="btn sm ghost" data-gobank>Open the bank</button></div>`;

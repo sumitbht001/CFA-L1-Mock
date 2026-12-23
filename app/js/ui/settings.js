@@ -6,8 +6,8 @@
 
   App.views.settings = function (view) {
     const s = App.settings(), api = App.api, info = App.info || {};
-    const topicsWithTree = s.topics.filter(t => s.tree.some(c => c.topic === t.code));
-    const studiedSel = t => `<label>${esc(t.code)} ${esc(t.name)} studied up to<select data-studied="${esc(t.code)}"><option value="">Everything</option>${config.chapters(s.tree, t.code).map(c => `<optgroup label="${esc(c.code + ' ' + c.name)}">${c.modules.map(m => `<option value="${esc(m.code)}" ${s.studied[t.code] === m.code ? 'selected' : ''}>${esc(m.code + ' ' + m.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+    const topicsWithTree = s.topics.filter(t => t.active && s.tree.some(c => c.topic === t.code));
+    const studiedSel = t => `<label>${esc(t.name)}${topicsWithTree.length > 1 ? '' : ' studied up to'}<select data-studied="${esc(t.code)}"><option value="">Everything</option>${config.chapters(s.tree, t.code).map(c => `<optgroup label="${esc(c.code + ' ' + c.name)}">${c.modules.map(m => `<option value="${esc(m.code)}" ${s.studied[t.code] === m.code ? 'selected' : ''}>${esc(m.code + ' ' + m.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
     view.innerHTML = `
       <div class="page-h"><h2>Settings</h2><p>Changes save as you make them. The topic table and module tree have their own Save buttons.</p></div>
       <div class="cols">
@@ -15,8 +15,8 @@
           <div class="two"><label>Exam date<input type="date" id="examDate" value="${esc(s.examDate)}"></label>
             <label>Daily goal (questions)<input type="number" id="dailyGoal" min="1" max="500" value="${s.dailyGoal}"></label>
             <label>Bank target per module<input type="number" id="bankTarget" min="1" max="500" value="${s.bankTarget}"></label></div>
-          ${topicsWithTree.map(studiedSel).join('')}
-          <p class="note">Mocks and weakest-first drills only use modules up to this marker. Later modules show as locked on the dashboard, not as weak.</p></div></section>
+          ${topicsWithTree.length > 1 ? `<h3>Studied up to</h3><div class="studied-to">${topicsWithTree.map(studiedSel).join('')}</div>` : topicsWithTree.map(studiedSel).join('')}
+          <p class="note">Mocks and weakest-first drills only use modules up to ${topicsWithTree.length > 1 ? 'these markers' : 'this marker'}. Later modules show as locked on the dashboard, not as weak.</p></div></section>
         <section class="sheet"><h3>Timer, answers and look</h3><div class="form">
           <div class="row">${App.ui.chk('drillTimer', '1', `Drills start with the timer on (${config.PACE_SEC} s a question)`, s.timer.drillTimer)}</div>
           <div class="row"><span class="small">Drills show answers</span>${App.ui.seg('reveal', [['each', 'as I go'], ['end', 'at the end']], s.timer.reveal)}</div>
@@ -45,7 +45,7 @@
         <table class="wt" id="wt"><thead><tr><th>Active</th><th>Code</th><th>Topic</th><th class="r">Low %</th><th class="r">High %</th><th class="r">Mock share</th><th>Chapters</th></tr></thead><tbody>
         ${s.topics.map((t, i) => `<tr data-t="${i}"><td><label class="chk"><input type="checkbox" data-active ${t.active ? 'checked' : ''} aria-label="${esc(t.name)} active"><span class="box">✓</span></label></td><td><b>${esc(t.code)}</b></td><td>${esc(t.name)}</td><td class="r"><input type="number" data-lo min="0" max="100" step="0.5" value="${t.lo}" aria-label="${esc(t.code)} low"></td><td class="r"><input type="number" data-hi min="0" max="100" step="0.5" value="${t.hi}" aria-label="${esc(t.code)} high"></td><td class="r" data-share></td><td class="small mute">${s.tree.filter(c => c.topic === t.code).length || 'none yet'}</td></tr>`).join('')}</tbody></table>
         <div class="row">${App.ui.chk('wVerified', '1', 'I have checked these weights against CFA Institute', s.weightsVerified)}</div>
-        <p class="note">Mock share uses each range's midpoint, normalised to 100%. Inactive topics show "coming soon"; switch one on once its chapters are in the module tree. The full mock unlocks when all ten are active.</p>
+        <p class="note">Mock share uses each range's midpoint, normalised to 100%. Importing questions for a topic switches it on. The full mock unlocks when all ten are active.</p>
         <div class="acts"><button class="btn solid" data-savetopics>Save topics</button><button class="btn ghost" data-resettopics>Restore default weights</button></div></details>
       <details class="sheet fold" id="treeBox"><summary><h3>Module tree</h3><span class="small mute">Chapters and modules for each topic</span></summary><p class="small">Rename, add, reorder or remove chapters and modules. Renaming a module code retags its questions. A module that still has questions cannot be removed.</p>
         <div id="treeEd"></div><div class="acts"><button class="btn solid" data-savetree>Save module tree</button><button class="btn ghost" data-undotree>Undo changes</button></div></details>`;

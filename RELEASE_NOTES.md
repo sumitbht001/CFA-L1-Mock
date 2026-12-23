@@ -1,15 +1,16 @@
-## CFA L1 Mock 1.3.1: bring in questions for any topic
+## CFA L1 Mock 1.4.0: every subject is ready
 
-**To upgrade:** run `CFA-L1-Mock-Setup-1.3.1.exe` over 1.3.0. Your questions, attempts and settings stay where they are. For extra safety, use **Settings → Back up now** first.
+**To upgrade:** run `CFA-L1-Mock-Setup-1.4.0.exe` over the version you have. Your questions, attempts and settings stay where they are. For extra safety, use **Settings → Back up now** first.
 
-### Create these modules
-- When you import questions for modules the app doesn't have yet, the preview now offers **Create these modules**. One click adds the chapter and modules and switches the topic on; then save your questions.
-- Portfolio Management module names are filled in for you. You can change any name before creating it.
-- For each module you can instead pick one you already have, or skip its questions.
-- Questions for a new topic are no longer matched to a Quant module by default.
+### Module lists for all ten topics
+- Ethics, Economics, Financial Statement Analysis, Corporate Finance, Equity, Fixed Income, Derivatives, Alternatives and Portfolio Management now come with CFA Institute's 2027 Level I learning modules: 91 modules, next to the Quant chapters you already have.
+- Import questions for any subject and they go straight to their module, by code or by title. Saving switches the subject on, so it shows on Home and in drills.
+- Chapters and modules you made yourself are kept as they are.
 
-### Fixed
-- **Formula buttons on solutions** now show the formulas that question uses. In drills they showed the whole module's formulas for Quant, and none for other topics. Drills you have already done are corrected too.
+### Also new
+- **Ask Claude for more** writes its prompt for the subject you pick. Before, it always said Quantitative Methods.
+- **Home** shows the heatmap, accuracy trend and bank coverage for every subject that is switched on, not only Quant.
+- **Settings** asks how far you have studied for each subject that is switched on.
 
 Still fully offline. Your data stays in `%APPDATA%\CFA L1 Mock`, and automatic backups in `Documents\CFA L1 Mock\backups`.
 

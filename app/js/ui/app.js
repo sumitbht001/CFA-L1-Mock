@@ -42,6 +42,13 @@
     App.data.questions = [...map.values()];
     App.refreshBadges();
   };
+  /** Switch on the topics these questions belong to, so Home, drills and mocks can use them. Returns the names switched on. */
+  App.switchOnFor = async function (list) {
+    const want = App.offTopics(list); if (!want.length) return [];
+    await App.saveSettings({ topics: App.data.settings.topics.map(t => want.includes(t.name) ? Object.assign({}, t, { active: true }) : t) });
+    return want;
+  };
+  App.offTopics = list => { const has = new Set(list.map(q => q.topic)); return App.data.settings.topics.filter(t => !t.active && has.has(t.code)).map(t => t.name); };
   App.deleteQuestions = async function (ids) {
     const set = new Set(ids);
     await db.delMany('questions', ids);

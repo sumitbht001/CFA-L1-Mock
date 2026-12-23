@@ -135,7 +135,7 @@
     const chs = tree.filter(c => active.has(c.topic));
     const pre = params && params.modules ? new Set(params.modules) : null;
     const chCount = c => c.modules.reduce((a, m) => a + (counts.get(m.code) || 0), 0);
-    const chList = chs.map(c => `<div>${chk('ch', c.code, `<b>${esc(c.code)}</b> ${esc(c.name)} <span class="mute small">${chCount(c)} q${c.modules.some(m => studied.has(m.code)) ? '' : ' · not studied'}</span>`, !pre && c.modules.some(m => studied.has(m.code)))}</div>`).join('');
+    const chList = chs.map(c => `<div>${chk('ch', c.code, `<b>${esc(c.code)}</b> ${esc(c.name)} <span class="mute small">${chCount(c)}\u00a0q${c.modules.some(m => studied.has(m.code)) ? '' : ' · not studied'}</span>`, !pre && c.modules.some(m => studied.has(m.code)))}</div>`).join('');
     const modList = chs.map(c => `<fieldset><legend>${esc(c.code)} ${esc(c.name)}</legend><div class="row">${c.modules.map(m => chk('mod', m.code, `${esc(m.code)} <span class="mute small">${esc(m.name)} · ${counts.get(m.code) || 0}${studied.has(m.code) ? '' : ' · not studied'}</span>`, pre && pre.has(m.code))).join('')}</div></fieldset>`).join('');
     const t = s.timer;
     view.innerHTML = `
