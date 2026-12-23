@@ -11,7 +11,7 @@
   const clock = () => T0 + (Date.now() - T0) * (App.info.timeScale || 1);
   App.clock = clock;
 
-  const snapshot = q => util.clone({ id: q.id, topic: q.topic, module: q.module, los: q.los, diff: q.diff, q: q.q, A: q.A, B: q.B, C: q.C, ans: q.ans, why: q.why, wrong: q.wrong, keys: q.keys });
+  const snapshot = q => util.clone({ id: q.id, topic: q.topic, module: q.module, los: q.los, diff: q.diff, q: q.q, A: q.A, B: q.B, C: q.C, ans: q.ans, why: q.why, wrong: q.wrong, keys: q.keys, formulas: q.formulas });
 
   App.newSession = async function (o) {
     const old = App.data.session;

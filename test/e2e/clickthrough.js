@@ -271,6 +271,8 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   const s2 = await struckA();
   await win.click('[data-review]'); await win.click('[data-back]');
   const s3 = await struckA();
+  // the test can close the app before its last click is on disk (a person gets the "mock is running" question first)
+  for (let i = 0; i < 50 && (await win.evaluate(async () => { const x = await window.CFA.db.getKV('session'); return !x || x.stage; })) !== 'run'; i++) await win.waitForTimeout(100);
   await app.close();
   ({ app, win } = await launch()); global.W = () => win;
   await win.click('[data-resume]');
@@ -424,7 +426,7 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   check('pack: saved into the fresh bank', (await win.evaluate(() => App.data.questions.length)) === 12 + wantReady);
   // questions for a topic that isn't set up yet: create its modules from the preview
   await win.click('.tabs button[data-route=import]');
-  await win.fill('#paste', ['PM-1.1', 'PM-1.2', 'PM-1.2'].map((m, i) => JSON.stringify({ topic: 'PM', module: m, q: `New topic question ${i}?`, A: 'one', B: 'two', C: 'three', ans: 'A', why: 'because' })).join('\n'));
+  await win.fill('#paste', ['PM-1.1', 'PM-1.2', 'PM-1.2'].map((m, i) => JSON.stringify({ topic: 'PM', module: m, q: `New topic question ${i}?`, formulas: i ? ['capm'] : [], A: 'one', B: 'two', C: 'three', ans: 'A', why: 'because' })).join('\n'));
   await win.click('[data-preview]');
   await win.waitForSelector('[data-applyremap]');
   const mk = { btn: await win.textContent('[data-applyremap]'), to: await win.inputValue('[data-remap="0"]'), name: await win.inputValue('[data-newname="0"]') };
@@ -435,6 +437,20 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   await win.click('[data-save]');
   await win.waitForSelector('[data-drillnew]');
   const pm = await win.evaluate(() => ({ n: App.data.questions.filter(q => q.topic === 'PM').length, on: App.settings().topics.find(t => t.code === 'PM').active, mods: App.settings().tree.find(c => c.code === 'PM-1').modules.map(m => m.code).join() }));
+  // each solution shows its own question's formulas, in a drill and for attempts saved without the list
+  await win.click('[data-drillnew]');
+  await dlg(win, 'start');   // 10 asked for, 3 there
+  await win.waitForSelector('#q0 label.opt');
+  const items = await win.evaluate(() => App.data.session.items.map(i => i.q.q)), chips = {};
+  for (let i = 0; i < items.length; i++) {
+    await win.click(`#q${i} label.opt:has(input[value="A"])`);
+    await win.click(`#q${i} button[data-conf="sure"]`);
+    await win.waitForSelector(`#q${i} .ex`);
+    chips[items[i]] = await win.evaluate(k => [...document.querySelectorAll(`#q${k} .ex .fx-chip`)].map(b => b.dataset.fx).join(), i);
+  }
+  check('drill: formula buttons are the question\'s own', items.length === 3 && chips['New topic question 0?'] === '' && chips['New topic question 1?'] === 'capm' && chips['New topic question 2?'] === 'capm', JSON.stringify(chips));
+  const old = await win.evaluate(() => { const q = Object.assign({}, App.data.questions.find(x => x.q === 'New topic question 1?')); delete q.formulas; return App.formulaChips(q); });
+  check('older attempts: formula buttons come from the bank', /data-fx="capm"/.test(old));
   check('import: modules created, topic switched on, questions saved', pm.n === 3 && pm.on && pm.mods === 'PM-1.1,PM-1.2', JSON.stringify(pm));
   const errs2 = win.errors.filter(e => !/Content Security Policy/.test(e));
   check('fresh app: no console errors', errs2.length === 0, errs2.join(' | '));

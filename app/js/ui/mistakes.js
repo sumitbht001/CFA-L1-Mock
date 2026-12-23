@@ -53,7 +53,7 @@
     function render() {
       rows = allRows(); list = filtered(rows);
       const live = list.filter(r => { const q = App.qById(r.qid); return q && !q.reported; });
-      fxIds = [...new Set(list.flatMap(r => fx.linksFor(r.q)))];
+      fxIds = [...new Set(list.flatMap(r => App.formulasOf(r.q)))];
       const chapters = s.tree.map(c => `<option value="${esc(c.code)}" ${F.chapter === c.code ? 'selected' : ''}>${esc(c.code + ' ' + c.name)}</option>`).join('');
       const whyOpts = [['all', 'Any reason'], ['untagged', 'Not tagged yet']].concat(config.WHY.map(w => [w.code, w.label]));
       view.innerHTML = `

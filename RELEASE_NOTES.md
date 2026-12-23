@@ -8,6 +8,9 @@
 - For each module you can instead pick one you already have, or skip its questions.
 - Questions for a new topic are no longer matched to a Quant module by default.
 
+### Fixed
+- **Formula buttons on solutions** now show the formulas that question uses. In drills they showed the whole module's formulas for Quant, and none for other topics. Drills you have already done are corrected too.
+
 Still fully offline. Your data stays in `%APPDATA%\CFA L1 Mock`, and automatic backups in `Documents\CFA L1 Mock\backups`.
 
 The exes are not code-signed. If Windows SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**.

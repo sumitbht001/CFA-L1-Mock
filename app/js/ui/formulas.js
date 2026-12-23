@@ -79,9 +79,11 @@
   };
   // Formula chips anywhere in the app (solutions, mistake log) open the popup.
   document.addEventListener('click', e => { const b = e.target.closest('[data-fx]'); if (b) { e.preventDefault(); App.openFormula(b.dataset.fx); } });
+  /** Formula ids for a question. Attempts saved before 1.3.1 kept no formula list, so the bank's copy fills it in. */
+  App.formulasOf = q => fx.linksFor(q && !(q.formulas && q.formulas.length) && App.qById(q.id) || q);
   /** Chips for the formulas a question uses, for solutions and the mistake log. */
   App.formulaChips = function (q, label) {
-    const ids = fx.linksFor(q); if (!ids.length) return '';
+    const ids = App.formulasOf(q); if (!ids.length) return '';
     return `<div class="fx-links"><span class="lbl">${esc(label || 'Formulas')}</span>${ids.map(id => `<button type="button" class="fx-chip" data-fx="${esc(id)}" title="Open the calculator and keystrokes">${esc(fx.byId[id].n)}</button>`).join('')}</div>`;
   };
 
