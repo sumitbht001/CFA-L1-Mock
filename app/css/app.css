@@ -737,7 +737,7 @@ details.fold>summary:hover h3{color:var(--form)}
 .cols .brow .v2{white-space:nowrap}
 .brow.bchap{padding-left:18px}
 .cols .brow.bchap .nm{font-size:13.5px;color:var(--mute)}
-.sjs{display:grid;margin-top:10px}
+.sjs{display:grid;clear:both;margin-top:10px}
 .sj{border-top:1px solid var(--rule);padding:4px 0}
 .sj:first-child{border-top:0}
 .sjh{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -749,6 +749,10 @@ details.fold>summary:hover h3{color:var(--form)}
 .sjb h4{margin:10px 0 2px;font-size:13px;font-weight:650;color:var(--form)}
 .sjb .picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0 14px;font-size:14px}
 .chk input:indeterminate+.box{border-color:var(--coral);background:linear-gradient(var(--coral),var(--coral)) center/11px 3px no-repeat,var(--field)}
+.chk.rad .box{border-radius:50%}
+.sj .chip{min-width:52px;justify-content:center}
+.note+.acts{margin-top:10px}
+.stackrow{display:grid;justify-items:start}
 fieldset>.seg:first-of-type{margin-bottom:6px}
 .cols3 .big{font-size:56px}
 .stack .fx-facts+.acts{margin-top:14px}

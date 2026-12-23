@@ -83,7 +83,7 @@
       : `<p class="small mute">${fx.count} formulas with calculators and BA II Plus keystrokes. The speed drill gives you fresh numbers against the ${config.PACE_SEC}-second pace.</p><div class="acts"><button class="btn sm solid" data-fxgo="list">Try a speed drill</button><button class="btn sm ghost" data-go="formulas">Open Formulas</button></div>`;
 
     // Today: one line of plan and one clear next step
-    const lm = atts.find(a => ['quant', 'long', 'full'].includes(a.kind)), lastMock = lm ? { a: lm, sc: scoring.scoreAttempt(lm, tree) } : null;
+    const lm = atts.find(a => config.isMock(a.kind)), lastMock = lm ? { a: lm, sc: scoring.scoreAttempt(lm, tree) } : null;
     const hour = new Date().getHours(), hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
     const dateTxt = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
     const goalLeft = Math.max(0, s.dailyGoal - todayN);
@@ -109,8 +109,8 @@
       <div class="tiles">
         <button type="button" class="tile" data-stat="due" data-go="review"><span class="k">Due for review</span><b class="num">${due}</b><span class="s">${due ? 'missed or guessed, back today' : 'Nothing due today'}</span></button>
         <div class="tile" data-stat="streak"><span class="k">Daily streak</span><b class="num">${streak}<small> day${streak === 1 ? '' : 's'}</small></b><span class="s">at least one question a day</span></div>
-        ${lastMock ? `<button type="button" class="tile" data-stat="mock" data-view="${esc(lastMock.a.id)}"><span class="k">Last mock</span><b class="num">${Math.round(lastMock.sc.pct)}<small>%</small></b><span class="s">${esc(App.KIND[lastMock.a.kind] || 'Mock')} · ${esc(new Date(lastMock.a.created).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}</span></button>`
-          : `<button type="button" class="tile" data-stat="mock" data-go="mocks"><span class="k">Last mock</span><b class="num">–</b><span class="s">No mock yet. Try the Quant mock</span></button>`}
+        ${lastMock ? `<button type="button" class="tile" data-stat="mock" data-view="${esc(lastMock.a.id)}"><span class="k">Last mock</span><b class="num">${Math.round(lastMock.sc.pct)}<small>%</small></b><span class="s">${esc(lastMock.a.title)} · ${esc(new Date(lastMock.a.created).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}</span></button>`
+          : `<button type="button" class="tile" data-stat="mock" data-go="mocks"><span class="k">Last mock</span><b class="num">–</b><span class="s">No mock yet. Pick a subject</span></button>`}
         <button type="button" class="tile" data-stat="ready" data-go="mocks" title="Weighted accuracy on timed questions (mocks and timed drills). A practice estimate, not a pass prediction: CFA Institute publishes no fixed pass mark."><span class="k">Readiness</span><b class="num">${ready.pct == null ? '–' : ready.pct + '<small>%</small>'}</b><span class="s">${ready.n ? `practice estimate · ${ready.n} timed` : 'take a mock to get one'}</span></button>
       </div>
       <div class="cols dash">

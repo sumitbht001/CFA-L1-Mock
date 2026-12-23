@@ -1,6 +1,6 @@
 # CFA L1 Mock
 
-An offline Windows desktop app for CFA Level I practice: drills, Quant mocks, mistake review and analytics, in the printed answer-sheet look of the "CFA Practice Booklet" artifact.
+An offline Windows desktop app for CFA Level I practice: drills, subject mocks, a full mock, mistake review and analytics, in the printed answer-sheet look of the "CFA Practice Booklet" artifact.
 
 It never goes online. Fonts are bundled, pages are served from inside the app with a strict Content Security Policy, and every web request is blocked.
 
@@ -55,6 +55,13 @@ The **Formulas** tab holds the Finance Formula Bench: 162 formulas (129 for Leve
 - **Import → Open a file…** loads such a file into the preview. Questions already in the bank are marked as duplicates and skipped.
 - **Every subject is ready:** the module lists for all ten topics are built in, so questions for any of them can be saved straight away. A line's `module` can be the code (`FI-1.14`) or the title (`Credit Risk`). Saving switches the topic on.
 - **Other modules:** if the questions name modules the app doesn't have, the preview offers **Create these modules**. Each one can instead go to a module you already have, or be skipped.
+
+## Subject mocks (1.6)
+
+- **Mocks** lists all ten subjects. Pick one, choose 22 questions (33:00) or 45 (1:07:30), and begin. Every mock runs at the exam's 90 seconds a question.
+- Questions come only from modules you have studied, spread over them, unseen ones first. The start screen shows how many each module gives. If the bank is short you can start with what is there, and the time shrinks to match.
+- Each row shows the score of your last mock in that subject. A finished mock is saved under the subject's name.
+- In the code, Quant keeps its own kinds (`quant`, `long`) so older attempts and saved setups still work. The other subjects use `subject` and `subjectLong`, with the topic in the attempt's `config`.
 
 ## Subjects first (1.5)
 

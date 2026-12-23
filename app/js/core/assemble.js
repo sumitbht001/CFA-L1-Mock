@@ -108,13 +108,18 @@
     return { rows, items };
   }
 
-  /** Quant mock / long Quant mock: n questions over studied QM chapters, by module count, at least one per chapter. */
+  /**
+   * Subject mock: n questions over the studied chapters of one subject (default Quant), by module count, at least one per chapter.
+   * Inside a chapter the questions are spread over its modules; `modules` says how many each module gave and has.
+   */
   function assembleMock(o) {
     const rand = o.rand || Math.random, used = new Set();
     const chs = studiedChapters(o.settings, o.topic || 'QM');
     const { rows, items } = fillChapters(chs, o.n, o.questions, o.stats, rand, used);
     const shortfall = rows.filter(r => r.got < r.want);
-    return { items: util.shuffle(items, rand), alloc: rows, shortfall, wanted: o.n };
+    const tally = qs => qs.reduce((m, q) => m.set(q.module, (m.get(q.module) || 0) + 1), new Map()), got = tally(items), have = tally(eligible(o.questions, {}));
+    const modules = chs.flatMap(c => c.modules).map(m => ({ module: m, got: got.get(m) || 0, have: have.get(m) || 0 }));
+    return { items: util.shuffle(items, rand), alloc: rows, modules, shortfall, wanted: o.n };
   }
 
   /** Full mock: 180 questions by topic weight (range midpoints, normalised), split into two sessions of 90. */

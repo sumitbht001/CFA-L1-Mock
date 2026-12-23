@@ -28,6 +28,7 @@ async function launch(extraEnv) {
 }
 const shot = (win, name, full) => win.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: !!full });
 const route = win => win.evaluate(() => App.route);
+const pickMock = async (win, topic) => { await win.click(`#mockForm label:has(input[name=topic][value=${topic}])`); await win.click('#mockForm [data-begin]'); };
 const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); await win.click(`#dlg button[value="${value}"]`); };
 
 (async () => {
@@ -93,7 +94,7 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
 
   // ---------------------------------------------------------------- 3. Quant mock that times out
   await win.click('.tabs button[data-route=mocks]');
-  await win.click('[data-mock=quant]');
+  await pickMock(win, 'QM');
   await win.waitForSelector('#dlg[open]');
   await shot(win, '04-mock-shortfall');
   const dlgText = await win.textContent('#dlg');
@@ -286,7 +287,7 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
 
   // strike-out in a mock survives moving, the review screen and a restart
   await win.click('.tabs button[data-route=mocks]');
-  await win.click('[data-mock=quant]');
+  await pickMock(win, 'QM');
   await win.waitForSelector('#dlg[open]');
   await dlg(win, 'start');
   await win.waitForSelector('.exam-wrap');
@@ -500,6 +501,32 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   await win.click('[data-save]');
   await win.waitForSelector('[data-drillnew]');
   check('import: the new module is saved in its topic', await win.evaluate(() => App.data.questions.some(q => q.module === 'EQ-1.13' && q.topic === 'EQ') && App.settings().topics.find(t => t.code === 'EQ').active));
+  // a mock for a subject other than Quant, from the list to the results
+  await win.evaluate(() => App.go('mocks'));
+  const mk1 = await win.evaluate(() => { const rows = [...document.querySelectorAll('#mockForm .sj')]; return { names: rows.map(r => r.querySelector('b').textContent).join('|'), open: rows.filter(r => !r.querySelector('input').disabled).map(r => r.dataset.topic).join(), get: rows.filter(r => r.querySelector('[data-fill]')).length }; });
+  check('subject mocks: all ten subjects listed; those without questions offer to get some', mk1.names === TEN && mk1.open.split(',').includes('PM') && mk1.open.split(',').length + mk1.get === 10, JSON.stringify(mk1));
+  await win.click('#mockForm label:has(input[value=PM])');
+  const n1 = await win.textContent('#mockNote'); await win.click('#mockForm label:has(input[name=len][value=long])'); const n2 = await win.textContent('#mockNote');
+  check('subject mocks: says how many questions are ready for each length', /^3 of 22 questions ready.*3 questions in 4:30/.test(n1) && /^3 of 45/.test(n2), n1 + ' / ' + n2);
+  await win.click('#mockForm label:has(input[name=len][value=short])'); await win.click('#mockForm [data-begin]'); await win.waitForSelector('#dlg[open]');
+  const d1 = await win.textContent('#dlg');
+  check('subject mocks: the start screen names the subject, the shortfall and the empty modules', /Portfolio Management mock: ready/.test(d1) && /Short by 19 questions/.test(d1) && /4 of these 6 modules have no questions yet/.test(d1));
+  await shot(win, '30-subject-mock-start');
+  await dlg(win, 'start'); await win.waitForSelector('.exam-wrap');
+  await win.keyboard.press('a'); await win.click('[data-review]'); await win.waitForSelector('.review'); await win.click('[data-end]');
+  if (await win.locator('#dlg[open]').count()) await win.click('#dlg .df button.solid, #dlg .df button.danger');
+  await win.waitForFunction(() => App.route === 'results');
+  const a1 = await win.evaluate(() => { const a = App.data.attempts[0]; return { kind: a.kind, topic: a.config.topic, title: a.title, only: a.items.every(i => i.q.topic === 'PM'), n: a.items.length, limit: a.timeLimitMs }; });
+  check('subject mocks: only that subject, at 90 seconds a question, saved under its name', a1.kind === 'subject' && a1.topic === 'PM' && a1.title === 'Portfolio Management mock' && a1.only && a1.n === 3 && a1.limit === 270000, JSON.stringify(a1));
+  await win.evaluate(() => App.go('mocks'));
+  const back = await win.evaluate(() => ({ on: document.querySelector('#mockForm input[name=topic]:checked').value, row: document.querySelector('#mockForm [data-topic=PM] .sje').textContent.trim().replace(/\s+/g, ' ') }));
+  check('subject mocks: the last mock is remembered with its score', back.on === 'PM' && /^last mock\d+%$/.test(back.row.replace('last mock ', 'last mock')), JSON.stringify(back));
+  await win.click('[data-savesub]'); await dlg(win, 'ok'); await win.waitForSelector('[data-runcfg]');
+  await win.click('[data-runcfg]'); await win.waitForSelector('#dlg[open]');
+  check('subject mocks: a saved setup starts the same subject', /Portfolio Management mock: ready/.test(await win.textContent('#dlg')));
+  await dlg(win, 'cancel');
+  await win.evaluate(() => App.go('dashboard'));
+  check('home: the last mock is named by its subject', /Portfolio Management mock/.test(await win.textContent('.tiles [data-stat=mock]')));
   // settings saved by an older version (Quant only, no version mark): every topic's modules arrive, nothing else moves
   await win.evaluate(async () => {
     const s = JSON.parse(JSON.stringify(App.settings())); delete s.treeVersion;

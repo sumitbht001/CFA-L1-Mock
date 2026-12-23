@@ -3,12 +3,14 @@
   'use strict';
   const { util, config, assemble, srs, scoring } = window.CFA;
   const App = window.App, esc = util.esc;
-  const KIND = { drill: 'Drill', review: 'Mistake review', mistakes: 'Mistake drill', quant: 'Quant mock', long: 'Long Quant mock', full: 'Full mock', retake: 'Retake' };
+  const KIND = { drill: 'Drill', review: 'Mistake review', mistakes: 'Mistake drill', retake: 'Retake' };
+  for (const k of Object.keys(config.MOCKS)) KIND[k] = config.MOCKS[k].label;
   App.KIND = KIND;
 
   const seg = (name, opts, cur) => `<div class="seg" role="radiogroup">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${esc(v)}" ${String(v) === String(cur) ? 'checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div>`;
   const chk = (name, value, label, on, extra) => `<label class="chk"><input type="checkbox" name="${name}" value="${esc(value)}" ${on ? 'checked' : ''} ${extra || ''}><span class="box">✓</span><span>${label}</span></label>`;
   const val = (root, name) => { const el = root.querySelector(`input[name="${name}"]:checked`); return el ? el.value : null; };
+  const rad = (name, value, label, on, off) => `<label class="chk rad"><input type="radio" name="${name}" value="${esc(value)}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}><span class="box">✓</span><span>${label}</span></label>`;
   const vals = (root, name) => [...root.querySelectorAll(`input[name="${name}"]:checked`)].map(i => i.value);
   App.ui = { seg, chk, val, vals };
 
@@ -17,6 +19,16 @@
   // ---------------------------------------------------------------- shortfall and start helpers
   function shortfallTable(rows) {
     return `<table class="wt"><thead><tr><th>Chapter</th><th class="r">Wanted</th><th class="r">Found</th><th class="r">In bank</th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(r.chapter)}</b> ${esc(r.name)}</td><td class="r">${r.want}</td><td class="r ${r.got < r.want ? 'warn-t' : ''}">${r.got}</td><td class="r">${r.have}</td></tr>`).join('')}</tbody></table>`;
+  }
+  /** For a subject with one chapter: what each module gives, so a gap in the bank is easy to see. */
+  function moduleTable(rows) {
+    return `<table class="wt"><thead><tr><th>Module</th><th class="r">In this mock</th><th class="r">In bank</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(App.moduleLabel(r.module))}</td><td class="r">${r.got}</td><td class="r ${r.have ? '' : 'warn-t'}">${r.have}</td></tr>`).join('')}</tbody></table>`;
+  }
+  /** "Economics mock", "Long Economics mock"; Quant and the full mock keep their own names. */
+  function mockTitle(kind, topic) {
+    if (config.MOCKS[kind].topic || kind === 'full') return KIND[kind];
+    const t = config.subjects(App.settings()).find(x => x.code === topic), name = t ? t.name : topic || 'Subject';
+    return kind === 'subjectLong' ? `Long ${name} mock` : `${name} mock`;
   }
   /** Module in the chapter with the fewest questions: the best place to "go fill". */
   function thinnestModule(chapterCode) {
@@ -64,25 +76,30 @@
     opts = opts || {};
     const s = App.settings(), M = config.MOCKS[kind];
     if (kind === 'full' && !s.topics.every(t => t.active)) return App.toast('The full mock unlocks when all ten topics are active.', true);
+    const topic = config.mockTopic(kind, opts), subject = topic && config.subjects(s).find(t => t.code === topic), title = mockTitle(kind, topic);
+    if (kind !== 'full' && !(subject && subject.modules.length)) return App.toast('That subject has no modules any more. Pick another one.', true);
     const r = kind === 'full'
       ? assemble.assembleFull({ questions: App.data.questions, stats: App.data.stats, settings: s })
-      : assemble.assembleMock({ questions: App.data.questions, stats: App.data.stats, settings: s, n: M.n, topic: 'QM' });
+      : assemble.assembleMock({ questions: App.data.questions, stats: App.data.stats, settings: s, n: M.n, topic });
+    const byModule = r.alloc.length === 1 && r.modules, table = byModule ? moduleTable(r.modules) : shortfallTable(r.alloc);
     const got = r.items.length;
     if (!got) {
-      const v = await App.dialog({ title: 'No questions for this mock yet', body: `<p>Your bank has no questions in the modules you have studied. Mocks only draw from modules up to your studied-up-to marker.</p>${shortfallTable(r.alloc)}`, buttons: [{ label: 'Close', value: 'cancel', cls: 'ghost' }, { label: 'Go fill it', value: 'fill', cls: 'solid' }] });
+      const v = await App.dialog({ title: 'No questions for this mock yet', body: `<p>Your bank has no ${subject ? esc(subject.name) + ' ' : ''}questions in the modules you have studied. Mocks only draw from modules up to your studied-up-to marker.</p>${table}`, buttons: [{ label: 'Close', value: 'cancel', cls: 'ghost' }, { label: 'Go fill it', value: 'fill', cls: 'solid' }] });
       if (v === 'fill') App.go('import', { module: r.alloc[0] ? thinnestModule(r.alloc[0].chapter) : '' });
       return;
     }
     const perQ = kind === 'full' ? M.minutesPerSession * 60000 / M.perSession : M.minutes * 60000 / M.n;
     const short = r.shortfall.length > 0;
     const mins = kind === 'full' ? `2 sessions of ${M.perSession} questions, ${M.minutesPerSession} minutes each` : `${got} questions in ${util.fmtClock(got * perQ)}`;
-    const body = `${short ? `<p class="warn-t"><b>Short by ${r.wanted - got} question${r.wanted - got === 1 ? '' : 's'}.</b> The chapters marked below do not have enough unused questions. Start with ${got} (time scales to ${config.PACE_SEC} seconds a question), or add more first.</p>` : `<p>${esc(mins)}. Unseen questions first, then the ones you saw longest ago. No repeats.</p>`}
-      ${shortfallTable(r.alloc)}
+    const empty = byModule ? r.modules.filter(m => !m.have).length : 0;
+    const body = `${short ? `<p class="warn-t"><b>Short by ${r.wanted - got} question${r.wanted - got === 1 ? '' : 's'}.</b> ${byModule ? `Your bank has ${got} ${esc(subject.name)} question${got === 1 ? '' : 's'} in the modules you have studied.` : 'The chapters marked below do not have enough unused questions.'} Start with ${got} (time scales to ${config.PACE_SEC} seconds a question), or add more first.</p>` : `<p>${esc(mins)}. Unseen questions first, then the ones you saw longest ago. No repeats.</p>`}
+      ${empty ? `<p>${empty} of these ${r.modules.length} modules ${empty === 1 ? 'has' : 'have'} no questions yet, so this mock cannot test ${empty === 1 ? 'it' : 'them'}.</p>` : ''}
+      ${table}
       <p class="note">Exam conditions: one question per screen, no explanations until the end. Unanswered questions score zero and there is no penalty for guessing.</p>`;
     const buttons = [{ label: 'Cancel', value: 'cancel', cls: 'ghost' }];
     if (short) buttons.push({ label: 'Go fill it', value: 'fill' });
     buttons.push({ label: short ? `Start anyway with ${got}` : 'Begin', value: 'start', cls: 'solid' });
-    const v = await App.dialog({ title: `${KIND[kind]}: ready`, body, buttons });
+    const v = await App.dialog({ title: `${title}: ready`, body, buttons });
     if (v === 'fill') return App.go('import', { module: thinnestModule(r.shortfall[0].chapter) });
     if (v !== 'start') return;
     let parts;
@@ -91,7 +108,7 @@
       parts = [{ from: 0, to: a, totalMs: Math.round(a * perQ) }];
       if (b) parts.push({ from: a, to: a + b, totalMs: Math.round(b * perQ) });
     } else parts = [{ from: 0, to: got, totalMs: Math.round(got * perQ) }];
-    App.newSession({ kind, title: KIND[kind], view: 'exam', reveal: 'end', timed: true, parts, questions: r.items, config: { kind, breakOn: opts.breakOn !== false, fullscreen: !!opts.fullscreen }, hideTimer: opts.hideTimer != null ? opts.hideTimer : s.timer.hideMockTimer, fullscreen: !!opts.fullscreen });
+    App.newSession({ kind, title, view: 'exam', reveal: 'end', timed: true, parts, questions: r.items, config: { kind, topic: topic || undefined, breakOn: opts.breakOn !== false, fullscreen: !!opts.fullscreen }, hideTimer: opts.hideTimer != null ? opts.hideTimer : s.timer.hideMockTimer, fullscreen: !!opts.fullscreen });
   };
 
   /** Retake only the missed (and blank) questions from an attempt that are still in the bank. */
@@ -99,7 +116,7 @@
     const sc = scoring.scoreAttempt(att, App.settings().tree);
     const qs = sc.misses.map(i => App.qById(att.items[i].qid)).filter(Boolean);
     if (!qs.length) return App.toast(sc.misses.length ? 'Those questions are no longer in your bank.' : 'Nothing missed in that attempt.');
-    const exam = ['quant', 'long', 'full', 'retake'].includes(att.kind) && att.timed;
+    const exam = (config.isMock(att.kind) || att.kind === 'retake') && att.timed;
     App.newSession({
       kind: 'retake', title: `Retake: missed from ${att.title}`, view: exam ? 'exam' : 'booklet', reveal: exam ? 'end' : 'each', timed: !!att.timed,
       parts: [{ from: 0, to: qs.length, totalMs: att.timed ? qs.length * config.PACE_SEC * 1000 : null }], questions: util.shuffle(qs), config: { from: att.id },
@@ -122,7 +139,7 @@
   function savedList(kinds) {
     const list = (App.settings().savedConfigs || []).filter(c => kinds.includes(c.kind));
     if (!list.length) return '<p class="small mute">Nothing saved yet.</p>';
-    return `<ul class="weak">${list.map(c => `<li><div><b>${esc(c.name)}</b><div class="small mute">${esc(KIND[c.kind] || c.kind)}${c.kind === 'drill' ? ` · ${c.cfg.count} questions · ${esc(c.cfg.order)}-first` : ''}</div></div><button class="btn sm solid" data-runcfg="${esc(c.id)}">Start</button><button class="btn sm ghost" data-delcfg="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">Delete</button></li>`).join('')}</ul>`;
+    return `<ul class="weak">${list.map(c => `<li><div><b>${esc(c.name)}</b><div class="small mute">${esc(config.isMock(c.kind) ? mockTitle(c.kind, config.mockTopic(c.kind, c.cfg)) : KIND[c.kind] || c.kind)}${c.kind === 'drill' ? ` · ${c.cfg.count} questions · ${esc(c.cfg.order)}-first` : ''}</div></div><button class="btn sm solid" data-runcfg="${esc(c.id)}">Start</button><button class="btn sm ghost" data-delcfg="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">Delete</button></li>`).join('')}</ul>`;
   }
   function savedHandlers(view) {
     view.addEventListener('click', async e => {
@@ -225,37 +242,59 @@
   };
 
   // ---------------------------------------------------------------- Mocks view
-  App.views.mocks = function (view) {
-    const s = App.settings(), M = config.MOCKS, allActive = s.topics.every(t => t.active);
-    const studiedCh = assemble.studiedChapters(s, 'QM');
-    const marker = s.studied.QM ? App.moduleLabel(s.studied.QM) : 'everything';
-    const pool = assemble.eligible(App.data.questions, { modules: new Set(studiedCh.flatMap(c => c.modules)) }).length;
-    const card = (kind, title, line, disabled, why) => `<section class="sheet"><h3>${esc(title)}</h3><p class="big num">${kind === 'full' ? M.full.n : M[kind].n}<span> q</span></p><p>${esc(line)}</p>
-      ${disabled ? `<p class="note warn">${esc(why)}</p>` : ''}
-      <div class="acts"><button class="go" data-mock="${kind}" ${disabled ? 'disabled' : ''}>Begin</button><button class="btn sm ghost" data-savemock="${kind}" ${disabled ? 'disabled' : ''}>Save setup</button></div></section>`;
-    const recent = App.data.attempts.filter(a => a.finished).slice(0, 12);
-    const rows = recent.map(a => { const sc = scoring.scoreAttempt(a, s.tree); return `<li><div><b>${esc(a.title)}</b><div class="small mute">${esc(new Date(a.created).toLocaleString())} · ${sc.correct}/${sc.total}${a.autoSubmitted ? ' · time ran out' : ''}</div></div><span class="chip ${sc.pct >= 70 ? 'blue' : 'coral'}">${Math.round(sc.pct)}%</span><span class="acts"><button class="btn sm" data-view="${esc(a.id)}">Results</button>${sc.misses.length ? `<button class="btn sm ghost" data-retake="${esc(a.id)}">Retake ${sc.misses.length} missed</button>` : ''}</span></li>`; }).join('');
+  App.views.mocks = function (view, params) {
+    const s = App.settings(), M = config.MOCKS, allActive = s.topics.every(t => t.active), studied = config.studiedSet(s), counts = countBy(App.data.questions);
+    const total = mods => mods.reduce((a, m) => a + (counts.get(m.code) || 0), 0), done = App.data.attempts.filter(a => a.finished);
+    const last = new Map(); for (const a of done) { const t = config.mockTopic(a.kind, a.config); if (t && !last.has(t)) last.set(t, a); }
+    // a mock only asks what is studied, so that is the number to show
+    const subs = config.subjects(s).filter(t => t.modules.length).map(t => Object.assign({}, t, { ready: total(t.modules.filter(m => studied.has(m.code))), all: total(t.modules) }));
+    const want = [params && params.topic, ...last.keys()].find(c => subs.some(t => t.code === c && t.ready)), first = subs.find(t => t.ready), pick = want || (first && first.code);
+    const pctOf = a => { const sc = scoring.scoreAttempt(a, s.tree); return `<span class="chip ${sc.pct >= config.PRACTICE_TARGET ? 'blue' : 'coral'}">${Math.round(sc.pct)}%</span>`; };
+    const row = t => `<div class="sj ${t.ready ? '' : 'nil'}" data-topic="${esc(t.code)}"><div class="sjh">
+        ${rad('topic', t.code, `<b>${esc(t.name)}</b> <span class="mute small">${t.ready ? `${t.ready}\u00a0q` : t.all ? 'none\u00a0studied\u00a0yet' : 'no\u00a0questions\u00a0yet'}</span>`, t.code === pick, !t.ready)}
+        <span class="sje">${last.has(t.code) ? `<span class="small mute">last mock</span>${pctOf(last.get(t.code))}` : ''}${t.all ? '' : `<button type="button" class="linkish small" data-fill="${esc(t.modules[0].code)}">Get questions</button>`}</span></div></div>`;
+    const len = k => `${M[k].n} questions · ${util.fmtClock(M[k].minutes * 60000)}`;
+    const rows = done.slice(0, 12).map(a => { const sc = scoring.scoreAttempt(a, s.tree); return `<li><div><b>${esc(a.title)}</b><div class="small mute">${esc(new Date(a.created).toLocaleString())} · ${sc.correct}/${sc.total}${a.autoSubmitted ? ' · time ran out' : ''}</div></div>${pctOf(a)}<span class="acts"><button class="btn sm" data-view="${esc(a.id)}">Results</button>${sc.misses.length ? `<button class="btn sm ghost" data-retake="${esc(a.id)}">Retake ${sc.misses.length} missed</button>` : ''}</span></li>`; }).join('');
     view.innerHTML = `
-      <div class="page-h"><h2>Mock exams</h2><p>Exam conditions: one question per screen, a navigator and a countdown. ${pool} question${pool === 1 ? '' : 's'} available, up to ${esc(marker)}.</p></div>
-      <div class="cols3">
-        ${card('quant', 'Quant mock', `${M.quant.n} questions in ${M.quant.minutes} minutes, spread across your studied chapters by module count.`)}
-        ${card('long', 'Long Quant mock', `${M.long.n} questions in ${util.fmtClock(M.long.minutes * 60000)}, spread the same way.`)}
-        ${card('full', 'Full mock', `${M.full.n} questions in two sessions of ${M.full.perSession}, ${M.full.minutesPerSession} minutes each, topic mix by exam weights, optional break.`, !allActive, 'Unlocks when all ten topics are switched on in Settings.')}
+      <div class="page-h"><h2>Mock exams</h2><p>Exam conditions: one question per screen, a navigator and a countdown.</p></div>
+      <div class="cols-side wide">
+        <form class="sheet" id="mockForm">
+          <fieldset><legend>Subject mock</legend><div class="sjs">${subs.map(row).join('')}</div></fieldset>
+          <fieldset><legend>Length</legend>${seg('len', [['short', len('subject')], ['long', len('subjectLong')]], 'short')}</fieldset>
+          <p class="note" id="mockNote"></p>
+          <div class="acts"><button type="submit" class="go" data-begin>Begin</button><button type="button" class="btn ghost" data-savesub>Save this setup</button></div>
+        </form>
+        <div>
+          <section class="sheet"><h3>Full mock</h3><p class="big num">${M.full.n}<span> q</span></p><p>Two sessions of ${M.full.perSession}, ${M.full.minutesPerSession} minutes each, topic mix by exam weights, optional break.</p>
+            ${allActive ? '' : '<p class="note warn">Unlocks when all ten topics are switched on in Settings.</p>'}
+            <div class="acts"><button class="btn solid" data-mock="full" ${allActive ? '' : 'disabled'}>Begin full mock</button><button class="btn sm ghost" data-savemock="full" ${allActive ? '' : 'disabled'}>Save setup</button></div></section>
+          <section class="sheet"><h3>Options</h3><div class="stackrow">
+            ${chk('hide', '1', 'Start with the timer hidden', s.timer.hideMockTimer)}
+            ${chk('fs', '1', 'Full screen while the mock runs', true)}
+            ${chk('brk', '1', 'Break screen between full-mock sessions', true)}</div>
+            <p class="note">Keys: A/B/C answer, Shift+A/B/C strike an option out (or right-click it), F flag, ← → move, 1/2/3 confidence. F11 toggles full screen; Esc does not end a mock.</p></section>
+          <section class="sheet"><h3>Saved mock setups</h3>${savedList(Object.keys(M))}</section>
+        </div>
       </div>
-      <section class="sheet"><h3>Options</h3><div class="row">
-        ${chk('hide', '1', 'Start with the timer hidden', s.timer.hideMockTimer)}
-        ${chk('fs', '1', 'Full screen while the mock runs', true)}
-        ${chk('brk', '1', 'Break screen between full-mock sessions', true)}</div>
-        <p class="note">Keys: A/B/C answer, Shift+A/B/C strike an option out (or right-click it), F flag, ← → move, 1/2/3 confidence. F11 toggles full screen; Esc does not end a mock.</p></section>
-      <div class="cols">
-        <section class="sheet"><h3>Saved mock setups</h3>${savedList(['quant', 'long', 'full'])}</section>
-        <section class="sheet"><h3>Recent results</h3>${rows ? `<ul class="weak">${rows}</ul>` : '<p class="small mute">No finished attempts yet.</p>'}</section>
-      </div>`;
-    const opts = () => ({ hideTimer: !!view.querySelector('input[name=hide]:checked'), fullscreen: !!view.querySelector('input[name=fs]:checked'), breakOn: !!view.querySelector('input[name=brk]:checked') });
+      <section class="sheet"><h3>Recent results</h3>${rows ? `<ul class="weak">${rows}</ul>` : '<p class="small mute">No finished attempts yet.</p>'}</section>`;
+    const form = view.querySelector('#mockForm'), on = n => !!view.querySelector(`input[name=${n}]:checked`);
+    const opts = () => ({ hideTimer: on('hide'), fullscreen: on('fs'), breakOn: on('brk') });
+    const chosen = () => { const topic = val(form, 'topic'); return topic ? { topic, kind: config.subjectMock(topic, val(form, 'len') === 'long') } : null; };
+    const sync = () => {
+      const c = chosen(), note = form.querySelector('#mockNote'); form.querySelector('[data-begin]').disabled = form.querySelector('[data-savesub]').disabled = !c;
+      if (!c) { note.textContent = 'Import some questions first; then every subject that has them can be picked here.'; note.classList.add('warn'); return; }
+      const m = M[c.kind], got = assemble.assembleMock({ questions: App.data.questions, stats: App.data.stats, settings: s, n: m.n, topic: c.topic }).items.length;
+      note.textContent = got < m.n ? `${got} of ${m.n} questions ready${subs.find(t => t.code === c.topic).ready >= m.n ? ', because some chapters have too few' : ''}. You can still start: ${got} question${got === 1 ? '' : 's'} in ${util.fmtClock(got * config.PACE_SEC * 1000)}.` : `${m.n} questions in ${util.fmtClock(m.minutes * 60000)}, unseen ones first.`;
+      note.classList.toggle('warn', got < m.n);
+    };
+    form.addEventListener('change', sync); sync();
+    form.addEventListener('submit', e => { e.preventDefault(); const c = chosen(); if (c) App.startMock(c.kind, Object.assign(opts(), { topic: c.topic })); });
     view.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.mock) App.startMock(b.dataset.mock, opts());
       if (b.dataset.savemock) saveConfig(b.dataset.savemock, opts(), KIND[b.dataset.savemock]);
+      if (b.hasAttribute('data-savesub')) { const c = chosen(); if (c) saveConfig(c.kind, Object.assign(opts(), { topic: c.topic }), mockTitle(c.kind, c.topic)); }
+      if (b.dataset.fill) App.go('import', { module: b.dataset.fill });
       if (b.dataset.view) App.go('results', { id: b.dataset.view });
       if (b.dataset.retake) { const a = App.data.attempts.find(x => x.id === b.dataset.retake); if (a) App.retakeMissed(a); }
     });

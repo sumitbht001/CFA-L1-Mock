@@ -69,3 +69,13 @@ test('subjects: all ten, in exam order, with short names, whether or not they ar
   const more = config.subjects(s);
   assert.equal(more.length, 11); assert.equal(more[10].modules[0].code, 'X1.1'); assert.deepEqual(more[8].modules, []);
 });
+
+test('mocks: Quant keeps its own kinds, every other subject shares two, and each finished mock knows its subject', () => {
+  assert.deepEqual([config.subjectMock('QM', false), config.subjectMock('QM', true), config.subjectMock('PM', false), config.subjectMock('PM', true)], ['quant', 'long', 'subject', 'subjectLong']);
+  assert.equal(config.mockTopic('quant', { kind: 'quant' }), 'QM');           // attempts from before 1.6 carry no topic
+  assert.equal(config.mockTopic('subjectLong', { topic: 'ECO' }), 'ECO');
+  assert.equal(config.mockTopic('full', {}), null);
+  assert.equal(config.mockTopic('drill', { topic: 'ECO' }), null);
+  for (const k of ['quant', 'long', 'subject', 'subjectLong']) assert.equal(config.MOCKS[k].minutes * 60, config.MOCKS[k].n * config.PACE_SEC, k + ' runs at exam pace');
+  assert.ok(config.isMock('full') && !config.isMock('retake') && !config.isMock('toString'));
+});

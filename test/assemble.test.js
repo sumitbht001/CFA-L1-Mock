@@ -108,3 +108,24 @@ test('full mock: 180 questions by topic weight in two sessions of 90', () => {
     assert.ok(Math.abs(n - 180 * shares[t.code]) <= 1, `${t.code}: ${n} vs ${(180 * shares[t.code]).toFixed(1)}`);
   }
 });
+
+test('subject mock: works for all ten subjects, only that subject, spread over its modules', () => {
+  const s = settings(), qs = bank(6);
+  for (const t of config.subjects(s)) {
+    const r = A.assembleMock({ questions: qs, stats: [], settings: s, n: 22, topic: t.code, rand: util.rng(5) });
+    assert.equal(r.items.length, 22, t.code);
+    assert.ok(r.items.every(q => q.topic === t.code), t.code + ' only');
+    assert.equal(new Set(r.items.map(q => q.id)).size, 22);
+    assert.deepEqual(r.modules.map(m => m.module), t.modules.map(m => m.code));
+    assert.equal(r.modules.reduce((a, m) => a + m.got, 0), 22);
+    if (t.chapters.length === 1) { const g = r.modules.map(m => m.got); assert.ok(Math.max(...g) - Math.min(...g) <= 1, t.code + ' evenly spread'); }
+  }
+});
+
+test('subject mock: a thin bank gives what it has and shows which modules are empty', () => {
+  const qs = bank(5).filter(q => q.module === 'PM-1.1' || q.module === 'PM-1.2');
+  const r = A.assembleMock({ questions: qs, stats: [], settings: settings(), n: 22, topic: 'PM', rand: util.rng(6) });
+  assert.equal(r.items.length, 10);
+  assert.equal(r.shortfall.length, 1);
+  assert.deepEqual(r.modules.map(m => m.have), [5, 5, 0, 0, 0, 0]);
+});

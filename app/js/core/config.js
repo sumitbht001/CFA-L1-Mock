@@ -96,11 +96,19 @@
 
   const PACE_SEC = 90;              // 270 minutes / 180 questions
   const EXAM_QUESTIONS = 180;
+  // Quant keeps its own two kinds, because attempts and saved setups from before 1.6 use them. The other subjects share two.
   const MOCKS = {
-    quant: { label: 'Quant mock', n: 22, minutes: 33 },
-    long: { label: 'Long Quant mock', n: 45, minutes: 67.5 },
+    quant: { label: 'Quant mock', n: 22, minutes: 33, topic: 'QM' },
+    long: { label: 'Long Quant mock', n: 45, minutes: 67.5, topic: 'QM' },
+    subject: { label: 'Subject mock', n: 22, minutes: 33 },
+    subjectLong: { label: 'Long subject mock', n: 45, minutes: 67.5 },
     full: { label: 'Full mock', n: 180, sessions: 2, perSession: 90, minutesPerSession: 135, breakMinutes: 30 }
   };
+  const isMock = kind => Object.prototype.hasOwnProperty.call(MOCKS, kind);
+  /** Which kind of mock covers one subject, short or long. */
+  const subjectMock = (topic, long) => topic === MOCKS.quant.topic ? (long ? 'long' : 'quant') : (long ? 'subjectLong' : 'subject');
+  /** The one subject a finished mock (or a saved setup) covers; null for the full mock and for anything that is not a mock. */
+  const mockTopic = (kind, cfg) => isMock(kind) ? MOCKS[kind].topic || (cfg && cfg.topic) || null : null;
   const PRACTICE_TARGET = 70;
   const LEITNER_DAYS = [1, 3, 7, 14];
   const DIFFS = { warm: 'Warm-up', exam: 'Exam level', hard: 'Hard' };
@@ -277,5 +285,5 @@
     return out;
   }
 
-  return { TOPICS, TREE, WEIGHTS_VERIFIED, PACE_SEC, EXAM_QUESTIONS, MOCKS, PRACTICE_TARGET, LEITNER_DAYS, DIFFS, WHY, DEFAULT_SETTINGS, TREE_VERSION, withDefaults, chapters, modules, subjects, moduleIndex, chapterOf, topicCode, suggestName, planModules, looksNew, keepStudied, studiedSet, topicShares };
+  return { TOPICS, TREE, WEIGHTS_VERIFIED, PACE_SEC, EXAM_QUESTIONS, MOCKS, isMock, subjectMock, mockTopic, PRACTICE_TARGET, LEITNER_DAYS, DIFFS, WHY, DEFAULT_SETTINGS, TREE_VERSION, withDefaults, chapters, modules, subjects, moduleIndex, chapterOf, topicCode, suggestName, planModules, looksNew, keepStudied, studiedSet, topicShares };
 });

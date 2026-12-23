@@ -1,8 +1,14 @@
-## CFA L1 Mock 1.5.0: ten subjects, in order
+## CFA L1 Mock 1.6.0: a mock for every subject
 
-**To upgrade:** run `CFA-L1-Mock-Setup-1.5.0.exe` over the version you have. Your questions, attempts and settings stay where they are. For extra safety, use **Settings → Back up now** first.
+**To upgrade:** run `CFA-L1-Mock-Setup-1.6.0.exe` over the version you have. Your questions, attempts and settings stay where they are. For extra safety, use **Settings → Back up now** first.
 
-### Organised by subject
+### Subject mocks
+- **Mocks** now lists all ten subjects. Pick one, choose **22 questions (33:00)** or **45 (1:07:30)**, and begin. Before, only Quant had its own mock.
+- Every mock runs at the exam's 90 seconds a question and spreads the questions over the modules you have studied.
+- The start screen shows what each module gives, and which modules have no questions yet.
+- Each subject shows the score of your last mock in it. Your earlier Quant mocks and saved setups still work.
+
+### Organised by subject (new in 1.5.0)
 - **Home:** the module heatmap now lists all ten subjects in exam order, whether or not they have questions yet. Each row shows your accuracy and a small strip of its modules. Open a row to see and drill its modules; the rows you open stay open.
 - **Drill:** pick whole subjects, or open one to pick its chapters or modules. Before, only Quant's chapters were listed.
 - **No questions yet?** That subject has a **Get questions** button that takes you straight to Ask Claude for it.
