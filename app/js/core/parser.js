@@ -112,16 +112,16 @@
   }
   const DIFF = { warm: 'warm', 'warm-up': 'warm', warmup: 'warm', easy: 'warm', exam: 'exam', medium: 'exam', normal: 'exam', hard: 'hard', difficult: 'hard', challenging: 'hard' };
 
-  /** Resolve a module code or name against the tree. */
-  function resolveModule(raw, tree) {
+  /** Resolve a module code or name against the tree. With a topic, loose name matches and suggestions stay inside that topic. */
+  function resolveModule(raw, tree, topic) {
     const s = String(raw == null ? '' : raw).trim(); if (!s) return null;
-    const mods = config.modules(tree), low = s.toLowerCase(), ns = util.norm(s);
+    const mods = config.modules(tree), near = topic ? mods.filter(x => x.topic === topic) : mods, low = s.toLowerCase(), ns = util.norm(s);
     let hit = mods.find(x => x.code.toLowerCase() === low);
     if (!hit) { const lead = s.match(/^([0-9][0-9a-z]*(?:\.[0-9a-z]+)+)/i); if (lead) hit = mods.find(x => x.code.toLowerCase() === lead[1].toLowerCase()); }
     if (!hit) hit = mods.find(x => util.norm(x.name) === ns || util.norm(x.code + ' ' + x.name) === ns);
-    if (!hit) { const inc = mods.filter(x => ns.length > 3 && (util.norm(x.name).includes(ns) || ns.includes(util.norm(x.name)))); if (inc.length === 1) hit = inc[0]; }
+    if (!hit) { const inc = near.filter(x => ns.length > 3 && (util.norm(x.name).includes(ns) || ns.includes(util.norm(x.name)))); if (inc.length === 1) hit = inc[0]; }
     if (hit) return { code: hit.code };
-    return { unknown: s, suggestion: suggestModule(s, mods) };
+    return { unknown: s, suggestion: suggestModule(s, near) };
   }
   function suggestModule(s, mods) {
     const codeLike = /^[0-9][0-9a-z]*(\.[0-9a-z]+)+$/i.test(s);
@@ -164,8 +164,9 @@
     if (modRaw === '__skip__') return { error: 'Skipped: you chose not to import lines with this module' };
     if ((modRaw == null || String(modRaw).trim() === '') && ctx.defaultModule) modRaw = ctx.defaultModule;
     if (modRaw == null || String(modRaw).trim() === '') return { error: 'No module: add "module" to the line or choose a default module' };
-    const res = resolveModule(modRaw, ctx.tree);
-    if (res.unknown) return { unknown: res.unknown, suggestion: res.suggestion };
+    const topic = config.topicCode(o.topic);
+    const res = resolveModule(modRaw, ctx.tree, topic);
+    if (res.unknown) return { unknown: res.unknown, suggestion: res.suggestion, topic };
     const chapter = config.chapterOf(ctx.tree, res.code);
 
     const wrongIn = pick(o, ALIAS.wrong), wrong = {};
@@ -201,7 +202,7 @@
       const n = normalise(r.value, ctx);
       if (n.error) { errors.push({ line: r.line, reason: n.error }); continue; }
       if (n.unknown) {
-        const u = unknownMap.get(n.unknown) || { raw: n.unknown, lines: [], suggestion: n.suggestion };
+        const u = unknownMap.get(n.unknown) || { raw: n.unknown, lines: [], suggestion: n.suggestion, topic: n.topic };
         u.lines.push(r.line); unknownMap.set(n.unknown, u); continue;
       }
       const key = util.norm(n.q.q);

@@ -67,6 +67,50 @@ test('unknown module codes get the closest suggestion; remapping fixes them', ()
   assert.equal(r2.valid[0].module, '1.9.5');
 });
 
+test('modules a file asks for can be created: codes make their chapter, names come along, the topic switches on', () => {
+  const text = ['PM-1.2', 'PM-1.1', 'PM-1.10', 'PM-1.2'].map((m, i) => line({ q: `P${i}?`, topic: 'PM', module: m })).join('\n');
+  const r = parseImport(text, { tree });
+  assert.equal(r.valid.length, 0);
+  assert.deepEqual(r.unknown.map(u => [u.raw, u.topic, u.lines.length]), [['PM-1.2', 'PM', 2], ['PM-1.1', 'PM', 1], ['PM-1.10', 'PM', 1]]);
+  assert.ok(r.unknown.every(u => config.looksNew(u.raw, u.suggestion)), 'PM modules are never pre-filed under Quant');
+  const before = JSON.stringify([tree, config.TOPICS]);
+  const plan = config.planModules(tree, config.TOPICS, r.unknown);
+  assert.equal(JSON.stringify([tree, config.TOPICS]), before, 'inputs untouched');
+  const ch = plan.tree.find(c => c.code === 'PM-1');
+  assert.equal(ch.topic, 'PM'); assert.equal(ch.name, 'Portfolio Management');
+  assert.deepEqual(ch.modules.map(m => m.code), ['PM-1.1', 'PM-1.2', 'PM-1.10']);
+  assert.equal(ch.modules[1].name, 'Portfolio Risk and Return: Part II');
+  assert.equal(ch.modules[2].name, 'PM-1.10');
+  assert.deepEqual(plan.activated, ['PM']);
+  assert.ok(plan.topics.find(t => t.code === 'PM').active);
+  const r2 = parseImport(text, { tree: plan.tree, remap: plan.remap });
+  assert.equal(r2.valid.length, 4); assert.ok(r2.valid.every(q => q.topic === 'PM'));
+});
+
+test('modules given by title get the next free code in their topic; an unclear topic is marked as a guess', () => {
+  const text = [line({ q: 'F1?', topic: 'Financial Statement Analysis', module: 'Analyzing Balance Sheets' }), line({ q: 'F2?', topic: 'fsa', module: 'Analyzing Income Statements' }), line({ q: 'F3?', topic: '', module: 'Mystery Reading' })].join('\n');
+  const r = parseImport(text, { tree });
+  const plan = config.planModules(tree, config.TOPICS, r.unknown);
+  assert.deepEqual(plan.added.map(a => [a.code, a.name, a.guessed]), [['FSA-1.1', 'Analyzing Balance Sheets', false], ['FSA-1.2', 'Analyzing Income Statements', false], ['QM-1.1', 'Mystery Reading', true]]);
+  const r2 = parseImport(text, { tree: plan.tree, remap: plan.remap });
+  assert.deepEqual(r2.valid.map(q => [q.topic, q.module]), [['FSA', 'FSA-1.1'], ['FSA', 'FSA-1.2'], ['QM', 'QM-1.1']]);
+  const named = config.planModules(plan.tree, plan.topics, [{ raw: 'Inventories', topic: 'FSA', name: ' Analysis of Inventories ' }]);
+  assert.deepEqual(named.added.map(a => [a.code, a.name]), [['FSA-1.3', 'Analysis of Inventories']]);
+  assert.deepEqual(named.activated, []);
+});
+
+test('slips still point to the module they look like', () => {
+  const at = m => parseImport(line({ q: 'S?', module: m }), { tree }).unknown[0];
+  for (const m of ['1.4.9', 'Time-wieghted and mony-weighted returnes']) { const u = at(m); assert.ok(u && !config.looksNew(u.raw, u.suggestion), m); }
+  const u = at('Corporate Governance'); assert.ok(config.looksNew(u.raw, u.suggestion));
+});
+
+test('a topic that was fully studied stays fully studied when it gains a module', () => {
+  const plan = config.planModules(tree, config.TOPICS, [{ raw: 'QM-1.1' }]);
+  assert.deepEqual(config.keepStudied({ QM: '1.9C.2' }, tree, plan.tree), { QM: 'QM-1.1' });
+  assert.deepEqual(config.keepStudied({ QM: '1.4.1', PM: '' }, tree, plan.tree), { QM: '1.4.1', PM: '' });
+});
+
 test('module names, answer formats and option prefixes are tolerated', () => {
   const text = [
     line({ q: 'Name tag?', module: 'Time-weighted and money-weighted returns', A: 'A) first', B: 'B. second', C: '(C) third', ans: 'b.' }),

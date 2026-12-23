@@ -709,3 +709,9 @@ details.fold>summary:hover h3{color:var(--form)}
 fieldset>.seg:first-of-type{margin-bottom:6px}
 .cols3 .big{font-size:56px}
 .stack .fx-facts+.acts{margin-top:14px}
+/* Import: modules to create */
+.plist.newmods{max-height:none}
+.plist.newmods li{padding:12px}
+.plist.newmods select,.plist.newmods input{width:100%;min-width:0}
+.plist.newmods p{margin:0;flex:1 1 100%;min-width:0}
+.nm-f{display:grid;gap:4px;flex:1 1 100%;font-size:13px;color:var(--mute)}

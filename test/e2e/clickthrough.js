@@ -422,6 +422,20 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   await win.click('[data-save]');
   await win.waitForSelector('[data-drillnew]');
   check('pack: saved into the fresh bank', (await win.evaluate(() => App.data.questions.length)) === 12 + wantReady);
+  // questions for a topic that isn't set up yet: create its modules from the preview
+  await win.click('.tabs button[data-route=import]');
+  await win.fill('#paste', ['PM-1.1', 'PM-1.2', 'PM-1.2'].map((m, i) => JSON.stringify({ topic: 'PM', module: m, q: `New topic question ${i}?`, A: 'one', B: 'two', C: 'three', ans: 'A', why: 'because' })).join('\n'));
+  await win.click('[data-preview]');
+  await win.waitForSelector('[data-applyremap]');
+  const mk = { btn: await win.textContent('[data-applyremap]'), to: await win.inputValue('[data-remap="0"]'), name: await win.inputValue('[data-newname="0"]') };
+  check('import: a new topic offers to create its modules, not file them under Quant', mk.btn === 'Create these 2 modules' && mk.to === '__new__' && mk.name === 'Portfolio Risk and Return: Part I', JSON.stringify(mk));
+  await shot(win, '27-import-create-modules', true);
+  await win.click('[data-applyremap]');
+  await win.waitForFunction(() => /3 ready to save/.test(document.querySelector('#pv .sum').textContent));
+  await win.click('[data-save]');
+  await win.waitForSelector('[data-drillnew]');
+  const pm = await win.evaluate(() => ({ n: App.data.questions.filter(q => q.topic === 'PM').length, on: App.settings().topics.find(t => t.code === 'PM').active, mods: App.settings().tree.find(c => c.code === 'PM-1').modules.map(m => m.code).join() }));
+  check('import: modules created, topic switched on, questions saved', pm.n === 3 && pm.on && pm.mods === 'PM-1.1,PM-1.2', JSON.stringify(pm));
   const errs2 = win.errors.filter(e => !/Content Security Policy/.test(e));
   check('fresh app: no console errors', errs2.length === 0, errs2.join(' | '));
   await app.close();

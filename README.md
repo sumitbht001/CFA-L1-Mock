@@ -53,6 +53,7 @@ The **Formulas** tab holds the Finance Formula Bench: 162 formulas (129 for Leve
 
 - **Bank → Share these questions…** saves the questions in the current filter as a `.jsonl` file. It holds questions only: no answers you gave, notes, flags or progress.
 - **Import → Open a file…** loads such a file into the preview. Questions already in the bank are marked as duplicates and skipped.
+- **New topics:** if the questions name modules the app doesn't have yet, the preview offers **Create these modules**. It adds the chapter and modules and switches the topic on. Each one can instead go to a module you already have, or be skipped.
 
 ## Releasing a new version (GitHub)
 
@@ -99,7 +100,7 @@ Keep the `appId` (`com.cfal1mock.app`) and the product name the same. Changing e
 
 ## Everyday changes without code
 
-- **Topics:** Settings → Topics and exam weights. Switch a topic on, edit its weight range, then add its chapters in the module tree.
+- **Topics:** Settings → Topics and exam weights. Switch a topic on, edit its weight range, then add its chapters in the module tree. Importing questions for a new topic can do all of this for you.
 - **Chapters and modules:** Settings → Module tree. Renaming a module code retags its questions.
 - **Questions:** Import tab (paste JSON Lines). Use "Ask Claude for more" to get a ready-made prompt.
 

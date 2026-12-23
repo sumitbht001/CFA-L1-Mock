@@ -100,6 +100,72 @@
   function moduleIndex(tree) { const map = new Map(); for (const mm of modules(tree)) map.set(mm.code, mm); return map; }
   function chapterOf(tree, code) { const c = tree.find(ch => ch.modules.some(x => x.code === code)); return c || null; }
 
+  // Names for modules that question files may bring along before they are in the tree (see planModules).
+  const KNOWN_NAMES = {
+    'PM-1': 'Portfolio Management', 'PM-1.1': 'Portfolio Risk and Return: Part I', 'PM-1.2': 'Portfolio Risk and Return: Part II',
+    'PM-1.3': 'Portfolio Management: An Overview', 'PM-1.4': 'Basics of Portfolio Planning and Construction',
+    'PM-1.5': 'The Behavioral Biases of Individuals', 'PM-1.6': 'Introduction to Risk Management'
+  };
+  const isCode = s => /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+)+$/i.test(s);
+  /** Topic code for a topic code or name ("pm", "Portfolio Management"), or '' if it isn't one of the exam's topics. */
+  function topicCode(raw, topics) {
+    const s = String(raw == null ? '' : raw).trim(); if (!s) return '';
+    const t = (topics || TOPICS).find(x => x.code.toLowerCase() === s.toLowerCase() || util.norm(x.name) === util.norm(s));
+    return t ? t.code : '';
+  }
+  /** The name to suggest for a module that is about to be created: a known name, the title itself, or nothing for a bare code. */
+  function suggestName(raw) { const s = String(raw).trim(); return KNOWN_NAMES[s.toUpperCase()] || (isCode(s) ? '' : s); }
+
+  /**
+   * Work out the module tree after adding modules that imported questions ask for but the tree does not have.
+   * wants: [{ raw, topic, name }] where raw is a code ("PM-1.2") or a title ("Understanding Income Statements").
+   * A code goes into the chapter it belongs to (PM-1), made if needed; a title gets the next free code in its topic's own chapter.
+   * Returns a new tree and topics (any topic that gains a module is switched on), remap { raw: code } and what was added. Inputs are not changed.
+   */
+  function planModules(tree, topics, wants) {
+    tree = util.clone(tree); topics = util.clone(topics);
+    const remap = {}, added = [], activated = [], same = (a, b) => a.toLowerCase() === b.toLowerCase();
+    const taken = c => tree.some(ch => ch.modules.some(x => same(x.code, c)));
+    const nextIn = ch => { let i = ch.modules.length + 1; while (taken(ch.code + '.' + i)) i++; return ch.code + '.' + i; };
+    for (const w of wants || []) {
+      const raw = String(w.raw).trim(); if (!raw || remap[raw]) continue;
+      const asChapter = tree.find(c => same(c.code, raw));          // "1.4" is a chapter here: the module goes inside it
+      const byCode = !asChapter && isCode(raw);
+      let chCode = byCode ? raw.slice(0, raw.lastIndexOf('.')) : '', chapter = asChapter || (byCode ? tree.find(c => same(c.code, chCode)) : null);
+      const known = chapter ? chapter.topic : topicCode(w.topic, topics) || topicCode(raw.split(/[-.]/)[0], topics), topic = known || 'QM';
+      if (!byCode && !chapter) { chCode = topic + '-1'; chapter = tree.find(c => same(c.code, chCode)); }
+      if (!chapter) {
+        const t = topics.find(x => x.code === topic);
+        chapter = { topic, code: chCode, name: KNOWN_NAMES[chCode.toUpperCase()] || (t ? t.name : topic), modules: [] };
+        const last = tree.map(c => c.topic).lastIndexOf(topic);
+        tree.splice(last < 0 ? tree.length : last + 1, 0, chapter);
+      }
+      const code = byCode ? raw : nextIn(chapter), name = String(w.name || '').trim() || suggestName(raw) || code;
+      if (!taken(code)) {
+        const at = chapter.modules.findIndex(x => x.code.localeCompare(code, 'en', { numeric: true, sensitivity: 'base' }) > 0);
+        chapter.modules.splice(at < 0 ? chapter.modules.length : at, 0, { code, name });
+        added.push({ raw, code, name, topic: chapter.topic, chapter: chapter.code, guessed: !known });
+      }
+      remap[raw] = code;
+      const t = topics.find(x => x.code === chapter.topic);
+      if (t && !t.active) { t.active = true; activated.push(t.code); }
+    }
+    return { tree, topics, remap, added, activated };
+  }
+
+  /** Is this unknown module more likely new than a slip for the suggested one? Slips: a code in one of the built-in chapters, or a title close to the suggestion. */
+  function looksNew(raw, suggestion) {
+    const s = String(raw).trim(); if (!suggestion) return true;
+    if (isCode(s)) { const ch = s.slice(0, s.lastIndexOf('.')).toLowerCase(); return !TREE.some(c => c.code.toLowerCase() === ch || c.code.toLowerCase() === s.toLowerCase()); }
+    return util.similarity(util.norm(s), util.norm(suggestion.name)) < 0.75;
+  }
+  /** Studied-up-to markers after a tree change: where the marker sat on a topic's last module (all studied), it moves to the new last one. */
+  function keepStudied(studied, before, after) {
+    const out = Object.assign({}, studied), last = (tree, t) => { const l = modules(tree, t); return l.length ? l[l.length - 1].code : ''; };
+    for (const t of Object.keys(out)) if (out[t] && out[t] === last(before, t)) out[t] = last(after, t) || out[t];
+    return out;
+  }
+
   /** Set of module codes counted as studied: up to and including the marker within each topic. Topics with no marker are fully studied. */
   function studiedSet(settings) {
     const set = new Set();
@@ -122,5 +188,5 @@
     return out;
   }
 
-  return { TOPICS, TREE, WEIGHTS_VERIFIED, PACE_SEC, EXAM_QUESTIONS, MOCKS, PRACTICE_TARGET, LEITNER_DAYS, DIFFS, WHY, DEFAULT_SETTINGS, withDefaults, chapters, modules, moduleIndex, chapterOf, studiedSet, topicShares };
+  return { TOPICS, TREE, WEIGHTS_VERIFIED, PACE_SEC, EXAM_QUESTIONS, MOCKS, PRACTICE_TARGET, LEITNER_DAYS, DIFFS, WHY, DEFAULT_SETTINGS, withDefaults, chapters, modules, moduleIndex, chapterOf, topicCode, suggestName, planModules, looksNew, keepStudied, studiedSet, topicShares };
 });
