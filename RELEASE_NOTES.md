@@ -15,6 +15,7 @@
 - **Progress, results, Bank and Mistake log** are organised by subject too.
 
 ### Fixed
+- **Exam weights:** Derivatives and Alternative Investments are now 6–9% each, CFA Institute's 2027 ranges. This changes the full mock's question mix and your readiness score a little. A range you edited yourself stays as you set it.
 - **Results page:** the bars no longer cover the chapter names.
 - **Bank:** questions are listed in module order (FI-1.2 before FI-1.10).
 

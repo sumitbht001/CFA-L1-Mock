@@ -6,8 +6,8 @@
 })(this, 'config', ['util'], function (util) {
   'use strict';
 
-  // Exam weight ranges (% of the exam). Could not be confirmed against CFA Institute's own 2027 page from
-  // this build environment, so they ship marked unverified; edit them in Settings.
+  // Exam weight ranges (% of the exam) for 2027 Level I, from CFA Institute's exam page as search results showed it in
+  // December 2026. The page itself could not be opened from the build machine, so Settings asks for one check by eye.
   const TOPICS = [
     { code: 'ETH', name: 'Ethical and Professional Standards', lo: 10, hi: 15, active: false },
     { code: 'QM', name: 'Quantitative Methods', lo: 11, hi: 14, active: true },
@@ -16,11 +16,13 @@
     { code: 'CF', name: 'Corporate Finance (formerly Corporate Issuers)', lo: 6, hi: 9, active: false },
     { code: 'EQ', name: 'Equity Investments', lo: 11, hi: 14, active: false },
     { code: 'FI', name: 'Fixed Income', lo: 11, hi: 14, active: false },
-    { code: 'DER', name: 'Derivatives', lo: 5, hi: 8, active: false },
-    { code: 'ALT', name: 'Alternative Investments', lo: 7, hi: 10, active: false },
+    { code: 'DER', name: 'Derivatives', lo: 6, hi: 9, active: false },
+    { code: 'ALT', name: 'Alternative Investments', lo: 6, hi: 9, active: false },
     { code: 'PM', name: 'Portfolio Management', lo: 8, hi: 12, active: false }
   ];
   const WEIGHTS_VERIFIED = false;
+  // Ranges that shipped wrong before weightsVersion 2 (these are the 2026 ones). Stored settings still holding them are corrected once.
+  const WEIGHTS_VERSION = 2, OLD_WEIGHTS = { DER: [5, 8], ALT: [7, 10] };
 
   const m = (code, name) => ({ code, name });
   const parts = (prefix, n, label) => Array.from({ length: n }, (_, i) => m(prefix + (i + 1), label + ' part ' + (i + 1)));
@@ -128,6 +130,7 @@
     bankTarget: 15,
     topics: TOPICS,
     weightsVerified: WEIGHTS_VERIFIED,
+    weightsVersion: WEIGHTS_VERSION,
     tree: TREE,
     treeVersion: TREE_VERSION,
     timer: { drillTimer: false, reveal: 'each', hideMockTimer: false },
@@ -152,7 +155,12 @@
     if (!Array.isArray(out.topics) || !out.topics.length) out.topics = util.clone(TOPICS);
     else { // keep any topic added to the code later
       for (const t of TOPICS) if (!out.topics.find(x => x.code === t.code)) out.topics.push(util.clone(t));
+      if ((s.weightsVersion || 1) < WEIGHTS_VERSION) for (const t of out.topics) {
+        const old = OLD_WEIGHTS[t.code]; if (!old || Number(t.lo) !== old[0] || Number(t.hi) !== old[1]) continue;   // a range someone edited stays theirs
+        const now = TOPICS.find(x => x.code === t.code); t.lo = now.lo; t.hi = now.hi;
+      }
     }
+    out.weightsVersion = WEIGHTS_VERSION;
     return out;
   }
 

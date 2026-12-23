@@ -79,3 +79,18 @@ test('mocks: Quant keeps its own kinds, every other subject shares two, and each
   for (const k of ['quant', 'long', 'subject', 'subjectLong']) assert.equal(config.MOCKS[k].minutes * 60, config.MOCKS[k].n * config.PACE_SEC, k + ' runs at exam pace');
   assert.ok(config.isMock('full') && !config.isMock('retake') && !config.isMock('toString'));
 });
+
+test('exam weights: the 2027 ranges; stored settings with the old two are corrected once, edited ranges are kept', () => {
+  const w = s => Object.fromEntries(s.topics.map(t => [t.code, `${t.lo}-${t.hi}`]));
+  assert.deepEqual(w(config.withDefaults()), { ETH: '10-15', QM: '11-14', ECO: '6-9', FSA: '11-14', CF: '6-9', EQ: '11-14', FI: '11-14', DER: '6-9', ALT: '6-9', PM: '8-12' });
+  const old = config.withDefaults(); delete old.weightsVersion;
+  Object.assign(old.topics.find(t => t.code === 'DER'), { lo: 5, hi: 8, active: true }); Object.assign(old.topics.find(t => t.code === 'ALT'), { lo: 7, hi: 10 }); old.topics.find(t => t.code === 'ETH').lo = 12;
+  const up = config.withDefaults(old);
+  assert.deepEqual([w(up).DER, w(up).ALT, w(up).ETH], ['6-9', '6-9', '12-15']);
+  assert.equal(up.topics.find(t => t.code === 'DER').active, true);
+  const own = util.clone(old); Object.assign(own.topics.find(t => t.code === 'ALT'), { lo: 8, hi: 11 });
+  assert.equal(w(config.withDefaults(own)).ALT, '8-11');
+  // after the correction, choosing the old numbers on purpose sticks
+  Object.assign(up.topics.find(t => t.code === 'DER'), { lo: 5, hi: 8 });
+  assert.equal(w(config.withDefaults(up)).DER, '5-8');
+});
