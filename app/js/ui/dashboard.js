@@ -24,6 +24,7 @@
     const L = r.left, out = [[L.repeats, 'to questions you had met before'], [L.retakes, 'in retakes'], [L.drills, 'in drills and reviews'], [L.unfinished, 'in mocks left mostly blank'], [L.reported, 'to questions you reported']].filter(x => x[0]).map(([n, w]) => `${n} ${w}`);
     const rows = subs.filter(t => r.byTopic[t.code]).map(t => { const x = r.byTopic[t.code]; const row = R.barRow({ code: t.code, name: t.name, pct: x.enough ? x.pct : null, correct: x.right, total: x.n }); return x.enough ? row : row.replace(`${x.right}/${x.n}`, x.n ? `${x.n} of ${need.minPerTopic}` : 'not tested'); }).join('');
     const ready = new Set(App.data.questions.filter(q => !q.reported).map(q => q.topic)), next = thin.find(t => ready.has(t.code));
+    const doubt = App.quality().counts.key;
     const v = await App.dialog({
       title: 'Readiness', onOpen: d => App.applyWidths(d),
       body: `<div class="ready">${r.state === 'none' ? '' : `<p class="big num">${r.lo}–${r.hi}<span>%</span></p>`}<p>${say}</p></div>
@@ -31,6 +32,7 @@
         <h3>By subject</h3><div class="bars">${rows}</div>
         <h3>What counts</h3><p class="small">Only the first time you meet a question, in a timed mock you answered at least half of. A blank counts as wrong, as in the exam. Newer answers count more: after six weeks an answer has half its weight. A subject needs ${need.minPerTopic} answers to be judged; until then it counts as guessing at the low end.</p>
         <p class="small mute">${out.length ? `Left out: ${esc(out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : out[0])}.` : 'Nothing has been left out.'}</p>
+        ${doubt ? `<p class="small"><b>${many(doubt, 'question')} in your bank may have a wrong key</b>, which can pull this range off. See Bank, Question checks.</p>` : ''}
         <p class="note">This is not your chance of passing. CFA Institute does not publish the percentage needed to pass, and your questions may be easier or harder than the exam’s. ${T}% is a practice target.</p>`,
       buttons: [{ label: 'Close', value: 'cancel', cls: 'ghost' }, { label: next ? `Mock ${next.name}` : 'Take a mock', value: 'mock', cls: 'solid' }]
     });

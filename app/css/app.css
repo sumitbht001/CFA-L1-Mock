@@ -394,7 +394,7 @@ svg .t70{stroke:var(--rule);stroke-width:1;stroke-dasharray:3 3}
 .filters label{display:grid;gap:4px;font-size:13px;color:var(--form);font-weight:600}
 .filters input[type=search]{min-width:240px}
 .qlist{list-style:none;margin:0;padding:0}
-.qlist li{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:14px;align-items:start;padding:12px 0;border-bottom:1px solid var(--rule)}
+.qlist>li{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:14px;align-items:start;padding:12px 0;border-bottom:1px solid var(--rule)}
 .qlist .code{font:600 13px var(--mono);color:var(--form);padding-top:3px}
 .qlist .stemp{font-family:var(--serif);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .qlist .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
@@ -405,6 +405,7 @@ svg .t70{stroke:var(--rule);stroke-width:1;stroke-dasharray:3 3}
 .plist li{padding:8px 12px;border-bottom:1px solid var(--rule);font-size:13px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .plist li:last-child{border-bottom:0}
 .plist .ln{font:600 13px var(--mono);color:var(--form);flex:none}
+.plist .odd{flex:1 1 100%}
 .plist .st{font-family:var(--serif);font-size:13px;color:var(--mute);flex:1}
 pre.prompt{white-space:pre-wrap;font:13px/1.55 var(--mono);background:var(--tint);border:1.5px solid var(--rule);border-radius:10px;padding:12px;max-height:340px;overflow:auto;margin:10px 0 0}
 
@@ -645,6 +646,20 @@ button.hc:hover{transform:translateY(-1px);box-shadow:0 6px 14px var(--shc)}
 .cov .m{width:70px;height:auto;padding:6px 6px 7px;gap:3px;border-radius:12px}
 .cov .m .track{height:6px}
 .empty{border:0;background:var(--fill);border-radius:16px;padding:22px;font-size:14px;margin:0}
+
+/* Bank: question checks */
+.qcheck p{margin:0 0 12px}
+.qcheck p:last-child{margin-bottom:0}
+.qkinds{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.qkinds .btn b{margin-left:4px;color:var(--bad)}
+.qkinds .btn[aria-pressed=true]{background:var(--lead);color:var(--bg);border-color:transparent}
+.qkinds .btn[aria-pressed=true] b{color:inherit}
+.qcheck+.sheet{margin-top:18px}
+.qrem{margin:10px 0 0;padding:0 0 0 14px;list-style:none;font-size:14px;border-left:3px solid var(--flag)}
+.qrem li{display:block;padding:1px 0;border:0}
+.qrem:has(.key){border-left-color:var(--bad)}
+.qrem .key{font-weight:600}
+.qfix{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 
 /* Bank, import, settings */
 .filters label{color:var(--mute)}

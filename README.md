@@ -70,6 +70,19 @@ The **Formulas** tab holds the Finance Formula Bench: 162 formulas (129 for Leve
 
 **Settings → Colour** switches between **Coral** (the default) and **Blue**, each in light and dark. In Coral, right answers are blue and wrong ones coral, as before. In Blue, right answers are green and wrong ones red, because blue is already the colour of the buttons. Exam day looks the same in both.
 
+## Question checks
+
+A score is only as good as the questions. **Bank → Question checks** reads your whole bank on this computer and lists what looks wrong:
+
+- **The key may be wrong:** the working names another letter, ends at the number of another choice, or two choices are the same.
+- **You and the key disagree:** you chose the same other answer at least twice and marked it Sure.
+- **Something is missing:** hardly any working, only one wrong choice explained, or an exhibit that is not in the text.
+- **Nearly the same as another**, and **Not how the exam asks** (EXCEPT, "all of the above", a right answer that is much longer than the others).
+
+For each one: **Edit** it, press **Looks fine** (it stays checked until its text or key changes), **Copy for Claude** to have the key double-checked, or **Report wrong key** to keep it out of mocks and drills. It also says when one letter, or the longest choice, is right too often. The import preview shows the same remarks before you save.
+
+The checks find contradictions and gaps. They cannot tell whether the finance is right or whether a question is at exam level; only the curriculum, an official mock or a person can.
+
 ## Subject mocks (1.6)
 
 - **Mocks** lists all ten subjects. Pick one, choose 22 questions (33:00) or 45 (1:07:30), and begin. Every mock runs at the exam's 90 seconds a question.

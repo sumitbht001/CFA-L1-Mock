@@ -1,7 +1,7 @@
 /* Import questions (paste JSON Lines, preview, confirm, save, back up) and "Ask Claude for more". Pasted text is only ever shown escaped. */
 (function () {
   'use strict';
-  const { util, config, parser, prompt, formulas: fx } = window.CFA;
+  const { util, config, parser, prompt, quality, formulas: fx } = window.CFA;
   const App = window.App, esc = util.esc;
   const EXAMPLE = '{"topic":"QM","module":"1.1.4","los":"...","diff":"exam","q":"stem","A":"...","B":"...","C":"...","ans":"B","why":"full working","wrong":{"A":"...","C":"..."},"keys":"N=10 → I/Y=5 → PMT=50 → FV=1000 → CPT PV"}';
   let draft = '';
@@ -77,13 +77,14 @@
       const p = preview, pv = $('#pv');
       if (!p.found && !p.errors.length) { pv.innerHTML = '<p class="note warn">No questions found in the pasted text.</p>'; return; }
       const chips = `<div class="sum"><span class="chip solid">${p.valid.length} ready to save</span>${p.duplicates.length ? `<span class="chip">${p.duplicates.length} duplicate${p.duplicates.length === 1 ? '' : 's'}</span>` : ''}${p.errors.length ? `<span class="chip coral">${p.errors.length} error${p.errors.length === 1 ? '' : 's'}</span>` : ''}${p.unknown.length ? `<span class="chip coral">${p.unknown.length} unknown module${p.unknown.length === 1 ? '' : 's'}</span>` : ''}</div>`;
-      const unknown = unknownHtml(p);
+      const unknown = unknownHtml(p), odd = new Map(p.valid.map(q => [q, quality.checkOne(q)]).filter(x => x[1].length)), oddN = odd.size;
       const errors = p.errors.length ? `<h3>Errors (not imported)</h3><ul class="plist" data-list="errors">${p.errors.map(e => `<li><span class="ln">line ${e.line}</span><span>${esc(e.reason)}</span></li>`).join('')}</ul>` : '';
       const dups = p.duplicates.length ? `<h3>Duplicates (skipped)</h3><ul class="plist" data-list="duplicates">${p.duplicates.map(d => `<li><span class="ln">line ${d.line}</span><span class="st">${esc(d.stem.slice(0, 140))}</span><span class="small mute">${esc(d.where)}</span></li>`).join('')}</ul>` : '';
-      const valid = p.valid.length ? `<h3>Ready to save</h3><ul class="plist" data-list="valid">${p.valid.map(q => `<li><span class="ln">line ${q._line}</span><span class="chip">${esc(q.module)}</span><span class="chip">${esc(q.diff)}</span><span class="st">${esc(q.q.slice(0, 140))}</span><span class="small">key ${esc(q.ans)}</span></li>`).join('')}</ul>` : '';
+      const valid = p.valid.length ? `<h3>Ready to save</h3><ul class="plist" data-list="valid">${p.valid.map(q => `<li><span class="ln">line ${q._line}</span><span class="chip">${esc(q.module)}</span><span class="chip">${esc(q.diff)}</span><span class="st">${esc(q.q.slice(0, 140))}</span><span class="small">key ${esc(q.ans)}</span>${odd.has(q) ? `<span class="small warn-t odd">${odd.get(q).map(r => esc(r.text)).join(' ')}</span>` : ''}</li>`).join('')}</ul>` : '';
       const off = App.offTopics(p.valid);
+      const look = oddN ? `<p class="small"><b>${many(oddN, 'question')} need${oddN === 1 ? 's' : ''} a look</b>; the reason is on each line. You can save them anyway: they stay listed in the Bank under Question checks.</p>` : '';
       const turnOn = off.length ? `<p class="small">Saving also switches on ${esc(off.join(', '))} for quick drills and the full mock.</p>` : '';
-      pv.innerHTML = `${chips}${errors}${unknown}${dups}${valid}${turnOn}<div class="acts"><button class="go" data-save ${p.valid.length ? '' : 'disabled'}>Save ${p.valid.length} question${p.valid.length === 1 ? '' : 's'}</button></div>`;
+      pv.innerHTML = `${chips}${errors}${unknown}${dups}${valid}${look}${turnOn}<div class="acts"><button class="go" data-save ${p.valid.length ? '' : 'disabled'}>Save ${p.valid.length} question${p.valid.length === 1 ? '' : 's'}</button></div>`;
     };
 
     view.addEventListener('click', async e => {

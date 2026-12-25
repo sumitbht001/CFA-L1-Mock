@@ -125,6 +125,36 @@ async function launch() {
   const blur = {}; for (const r of ['dashboard', 'mocks', 'bank', 'mistakes', 'settings', 'formulas']) { await win.evaluate(r => App.go(r), r); await win.waitForTimeout(250); blur[r] = await S(() => [...document.querySelectorAll('#view *')].filter(e => getComputedStyle(e).backdropFilter !== 'none').length); }
   check('scrolling: no live blur on anything that scrolls; the sidebar keeps its glass', Object.values(blur).every(n => n === 0) && await S(() => getComputedStyle(document.querySelector('.top')).backdropFilter.includes('blur')), JSON.stringify(blur));
 
+  // ---------------------------------------------------------------- question checks
+  await S(async () => {
+    await App.deleteQuestions(App.data.questions.map(q => q.id));
+    const base = { topic: 'QM', module: '1.0.6', los: '', diff: 'exam', wrong: {}, keys: '', source: '', note: '', flagged: false, reported: false };
+    const mk = (id, o) => Object.assign({ id, created: 1 }, base, o);
+    await App.putQuestions([
+      mk('ok', { q: 'At 7%, 2,000 a year for 10 years is worth closest to:', A: '14,047', B: '15,030', C: '20,000', ans: 'A', why: 'PV = 2,000 × 7.02358 = 14,047.16 for an ordinary annuity.' }),
+      mk('badkey', { q: 'At 8%, 1,000 a year for 5 years is worth closest to:', A: '3,993', B: '4,312', C: '5,000', ans: 'B', why: 'PV = 1,000 × 3.99271 = 3,992.71 for an ordinary annuity.' }),
+      mk('thin', { q: 'Which measure is most affected by <img src=x onerror=alert(1)> outliers?', A: 'The mean', B: 'The median', C: 'The mode', ans: 'A', why: 'By definition.' })]);
+    App.go('bank');
+  });
+  await win.waitForSelector('.qkinds');
+  const qc = await S(() => ({ head: document.querySelector('#qc').innerText.replace(/\s+/g, ' '), rows: [...document.querySelectorAll('#bl>li')].map(l => [l.querySelector('[data-edit]').dataset.edit, l.querySelectorAll('.qrem li').length]).join('|') }));
+  check('checks: the Bank says how many need a look and why, and leaves the good one alone', /2 questions of 3 need a look/.test(qc.head) && /The key may be wrong 1/.test(qc.head) && /Something is missing 1/.test(qc.head) && /cannot tell whether the finance is right/.test(qc.head) && qc.rows === 'ok,0|badkey,1|thin,1', JSON.stringify(qc));
+  await click('[data-look=key]');
+  check('checks: a group shows only its questions, with the reason', (await S(() => document.querySelectorAll('#bl>li').length)) === 1 && /gives the number in A \(3,993\) and never the one in B/.test(await text('#bl .qrem')) && await S(() => document.querySelector('#bf').status.value === 'look:key'));
+  await shot('08-question-checks');
+  await click('[data-edit=badkey]'); await win.waitForSelector('#e_ans'); await win.selectOption('#e_ans', 'A'); await dlg('ok');
+  await win.waitForFunction(() => /1 question of 3 needs a look/.test(document.querySelector('#qc').innerText));
+  check('checks: correcting the key clears the remark', await S(() => App.qById('badkey').ans === 'A' && !App.quality().byId.has('badkey')));
+  await click('#bf [data-reset]'); await win.waitForSelector('[data-fine=thin]'); await click('[data-fine=thin]');
+  await win.waitForFunction(() => /Nothing stands out/.test(document.querySelector('#qc').innerText));
+  const keep = await S(async () => { const q = (await CFA.db.getAll('questions')).find(q => q.id === 'thin'); const e = (App.go('bank'), 0); return { saved: CFA.quality.isChecked(q), pack: CFA.parser.packText([q]).includes('checked') }; });
+  check('checks: "Looks fine" is saved with the question, and stays out of shared files', keep.saved && !keep.pack, JSON.stringify(keep));
+  await S(() => App.go('import')); await win.waitForSelector('#paste');
+  await win.fill('#paste', JSON.stringify({ module: '1.0.6', q: 'At 5%, 100 a year for 3 years is worth closest to:', A: '272', B: '286', C: '300', ans: 'C', why: 'PV = 100 × 2.72325 = 272.32 for an ordinary annuity.' }));
+  await click('[data-preview]'); await win.waitForSelector('#pv .odd');
+  check('checks: the import preview warns before saving', /1 question needs a look/.test(await text('#pv')) && /gives the number in A \(272\)/.test(await text('#pv .odd')));
+  await shot('08b-import-remark');
+
   // ---------------------------------------------------------------- colour themes
   await click('.tabs button[data-route=settings]'); await win.waitForSelector('[name=accent]', { state: 'attached' });
   const look = () => S(() => { const r = document.documentElement, c = v => { const d = document.createElement('i'); d.style.color = v; document.body.append(d); const x = getComputedStyle(d).color; d.remove(); return x; }; return { acc: r.dataset.accent || '', coral: c('var(--coral)'), good: c('var(--good)'), pen: c('var(--pen)'), bad: c('var(--bad)'), form: c('var(--form)') }; });

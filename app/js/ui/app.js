@@ -49,6 +49,13 @@
     return want;
   };
   App.offTopics = list => { const has = new Set(list.map(q => q.topic)); return App.data.settings.topics.filter(t => !t.active && has.has(t.code)).map(t => t.name); };
+  /** The question checks (core/quality.js), worked out again only after the questions or attempts changed. */
+  let checks = null, checksOf = [];
+  App.quality = function () {
+    const now = [App.data.questions, App.data.attempts];
+    if (!checks || checksOf[0] !== now[0] || checksOf[1] !== now[1]) { checks = window.CFA.quality.checkAll(...now); checksOf = now; }
+    return checks;
+  };
   App.deleteQuestions = async function (ids) {
     const set = new Set(ids);
     await db.delMany('questions', ids);
