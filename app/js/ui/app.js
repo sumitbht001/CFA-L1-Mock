@@ -125,7 +125,10 @@
     if (api) api.setDueCount(n);
   };
   App.applyTheme = function (t) {
-    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+    const root = document.documentElement, accent = App.data && App.data.settings ? App.data.settings.accent : '';
+    if (t === 'light' || t === 'dark') root.dataset.theme = t; else delete root.dataset.theme;
+    if (accent && accent !== 'coral') root.dataset.accent = accent; else delete root.dataset.accent;
+    try { localStorage.setItem('look', JSON.stringify({ theme: root.dataset.theme || '', accent: root.dataset.accent || '' })); } catch (e) { /* only a hint for look.js */ }
     if (api) api.setTheme(t || 'auto');
   };
   App.syncReminder = function () { if (api) api.setReminder(App.data.settings.reminder); };

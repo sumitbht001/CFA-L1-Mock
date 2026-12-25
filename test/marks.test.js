@@ -18,3 +18,11 @@ test('highlights: text is always escaped, with marks around the right letters', 
   assert.equal(M.html('short', [[2, 99], [200, 300]]), 'sh<mark>ort</mark>');
   assert.equal(M.html(null, null), '');
 });
+
+test('colour setting: coral for old settings and for anything unknown', () => {
+  const { withDefaults } = require('../app/js/core/config.js');
+  assert.equal(withDefaults({}).accent, 'coral');
+  assert.equal(withDefaults({ theme: 'dark' }).accent, 'coral');
+  assert.equal(withDefaults({ accent: 'blue' }).accent, 'blue');
+  assert.equal(withDefaults({ accent: 'x" onload="' }).accent, 'coral');
+});

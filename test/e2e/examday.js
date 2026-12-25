@@ -121,6 +121,21 @@ async function launch() {
   check('exam day: at zero it submits by itself, closes the question and shows the result', !end.dlg && !/exam/.test(end.cls) && !end.full && !end.ses && end.a.autoSubmitted && end.a.kind === 'full' && end.a.items.length === 180 && end.a.items.filter(i => i.ans).length === 3 && /exam-day screen/.test(end.head), end.head.replace(/\s+/g, ' ').slice(0, 140));
   await shot('07-result');
   check('exam day: back in the dark theme afterwards', await S(() => getComputedStyle(document.body).backgroundColor !== 'rgb(255, 255, 255)'));
+  // ---------------------------------------------------------------- colour themes
+  await click('.tabs button[data-route=settings]'); await win.waitForSelector('[name=accent]', { state: 'attached' });
+  const look = () => S(() => { const r = document.documentElement, c = v => { const d = document.createElement('i'); d.style.color = v; document.body.append(d); const x = getComputedStyle(d).color; d.remove(); return x; }; return { acc: r.dataset.accent || '', coral: c('var(--coral)'), good: c('var(--good)'), pen: c('var(--pen)'), bad: c('var(--bad)'), form: c('var(--form)') }; });
+  const c0 = await look();
+  check('colour: coral is the default, right is the blue pen and wrong is coral', c0.acc === '' && c0.coral === 'rgb(242, 105, 75)' && c0.good === c0.pen && c0.bad === c0.form && await S(() => document.querySelector('[name=accent][value=coral]').checked), JSON.stringify(c0));
+  await click('label:has([name=accent][value=blue])'); await win.waitForFunction(() => document.documentElement.dataset.accent === 'blue');
+  const c1 = await look();
+  const [r, g, b] = c1.good.match(/\d+/g).map(Number), [r2, g2, b2] = c1.bad.match(/\d+/g).map(Number), [r3, , b3] = c1.coral.match(/\d+/g).map(Number);
+  check('colour: in Blue the accent is blue, right is green and wrong is red', b3 > r3 && g > r && g > b && r2 > g2 && r2 > b2, JSON.stringify(c1));
+  await shot('08-settings-blue');
+  await win.waitForTimeout(300); await app.close(); ({ app, win } = await launch());
+  check('colour: still blue after reopening, and set before the first paint', await S(() => document.documentElement.dataset.accent === 'blue' && App.settings().accent === 'blue' && JSON.parse(localStorage.getItem('look')).accent === 'blue' && [...document.head.children].findIndex(e => /look\.js/.test(e.src || '')) > 0));
+  await shot('09-home-blue');
+  await S(async () => { await App.saveSettings({ accent: 'coral' }); App.applyTheme(App.settings().theme); });
+  check('colour: back to coral', (await look()).coral === c0.coral);
   check('no console errors', !win.errors.length, win.errors.join(' | '));
   await app.close();
   const bad = results.filter(x => !x).length; console.log(`\n${results.length - bad}/${results.length} checks passed`); process.exit(bad ? 1 : 0);

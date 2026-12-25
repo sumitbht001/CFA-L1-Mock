@@ -66,6 +66,10 @@ The **Formulas** tab holds the Finance Formula Bench: 162 formulas (129 for Leve
 - If you close the app, the clock stops and you can resume from Home. Results count like any other mock.
 - The order, times and tools follow what CFA Institute and prep providers have published about the exam. The design is this app's own; the real screen will look different.
 
+## Colours
+
+**Settings → Colour** switches between **Coral** (the default) and **Blue**, each in light and dark. In Coral, right answers are blue and wrong ones coral, as before. In Blue, right answers are green and wrong ones red, because blue is already the colour of the buttons. Exam day looks the same in both.
+
 ## Subject mocks (1.6)
 
 - **Mocks** lists all ten subjects. Pick one, choose 22 questions (33:00) or 45 (1:07:30), and begin. Every mock runs at the exam's 90 seconds a question.

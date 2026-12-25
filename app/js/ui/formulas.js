@@ -31,8 +31,8 @@
   const topicChip = f => esc(fx.grpLabel('t:' + f.tk, App.settings().topics));
   function tagHTML(f) {
     if (f.l === 'P') return '<span class="chip">Practitioner</span>';
-    if (f.l === 'L1' && f.tk) return `<span class="chip coral">CFA L1 · 2027</span><span class="chip">${topicChip(f)}</span>${f.unc ? '<span class="chip soon" title="The module title fits, but the learning outcome could not be confirmed. Check it against your curriculum.">Placement unconfirmed</span>' : ''}`;
-    return `<span class="chip coral">CFA ${esc(f.l)}</span><span class="chip">${esc(f.t)}</span>${f.l === 'L2' ? '<span class="chip soon">Beyond Level I</span>' : ''}`;
+    if (f.l === 'L1' && f.tk) return `<span class="chip tag">CFA L1 · 2027</span><span class="chip">${topicChip(f)}</span>${f.unc ? '<span class="chip soon" title="The module title fits, but the learning outcome could not be confirmed. Check it against your curriculum.">Placement unconfirmed</span>' : ''}`;
+    return `<span class="chip tag">CFA ${esc(f.l)}</span><span class="chip">${esc(f.t)}</span>${f.l === 'L2' ? '<span class="chip soon">Beyond Level I</span>' : ''}`;
   }
   function insHTML(f, pfx) {
     const S = st();

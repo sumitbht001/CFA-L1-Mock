@@ -22,6 +22,8 @@
           <div class="row"><span class="small">Drills show answers</span>${App.ui.seg('reveal', [['each', 'as I go'], ['end', 'at the end']], s.timer.reveal)}</div>
           <div class="row">${App.ui.chk('hideMock', '1', 'Mocks start with the timer hidden', s.timer.hideMockTimer)}</div>
           <div class="row"><span class="small">Theme</span>${App.ui.seg('theme', [['auto', 'Match Windows'], ['light', 'Light'], ['dark', 'Dark']], s.theme)}</div>
+          <div class="row"><span class="small">Colour</span>${App.ui.seg('accent', config.ACCENTS, s.accent)}</div>
+          <p class="note">In Blue, right answers are green and wrong ones red. In Coral they stay blue and coral. Exam day always looks the same.</p>
           <h3>Daily reminder</h3>
           <div class="row">${App.ui.chk('remOn', '1', 'Show a Windows notification with the number of questions due', s.reminder.on)}<input type="time" id="remTime" value="${esc(s.reminder.time)}" aria-label="Reminder time"></div>
           <div class="row">${App.ui.chk('login', '1', 'Open CFA L1 Mock minimised when I sign in to Windows', !!s.openAtLogin, api ? '' : 'disabled')}</div>
@@ -60,9 +62,10 @@
       if (t.dataset.studied != null) await App.saveSettings({ studied: Object.assign({}, s.studied, { [t.dataset.studied]: t.value }) });
       if (t.name === 'drillTimer' || t.name === 'hideMock' || t.name === 'reveal') await App.saveSettings({ timer: { drillTimer: !!view.querySelector('[name=drillTimer]:checked'), hideMockTimer: !!view.querySelector('[name=hideMock]:checked'), reveal: App.ui.val(view, 'reveal') } });
       if (t.name === 'theme') { await App.saveSettings({ theme: t.value }); App.applyTheme(t.value); }
+      if (t.name === 'accent') { await App.saveSettings({ accent: t.value }); App.applyTheme(App.settings().theme); }
       if (t.name === 'remOn' || t.id === 'remTime') { await App.saveSettings({ reminder: { on: !!view.querySelector('[name=remOn]:checked'), time: $('#remTime').value || '19:00' } }); App.syncReminder(); }
       if (t.name === 'login' && api) { const r = await api.setOpenAtLogin(t.checked); await App.saveSettings({ openAtLogin: !!(r && r.on) }); if (r && !r.ok) App.toast(r.error || 'Windows did not accept that setting', true); }
-      if (['examDate', 'dailyGoal', 'bankTarget'].includes(t.id) || t.dataset.studied != null || t.name === 'theme' || t.name === 'remOn' || t.id === 'remTime' || ['drillTimer', 'hideMock', 'reveal'].includes(t.name)) App.toast('Saved');
+      if (['examDate', 'dailyGoal', 'bankTarget'].includes(t.id) || t.dataset.studied != null || t.name === 'theme' || t.name === 'accent' || t.name === 'remOn' || t.id === 'remTime' || ['drillTimer', 'hideMock', 'reveal'].includes(t.name)) App.toast('Saved');
     });
 
     // ---- topics

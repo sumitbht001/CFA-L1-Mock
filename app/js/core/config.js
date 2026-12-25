@@ -125,6 +125,8 @@
     { code: 'careless', label: 'Careless', hint: 'Knew it and still picked the wrong one' }
   ];
 
+  const ACCENTS = [['coral', 'Coral'], ['blue', 'Blue']];
+
   const DEFAULT_SETTINGS = {
     examDate: '2027-05-15',
     studied: { QM: '1.9C.2' },       // studied-up-to marker per topic (everything studied by default)
@@ -137,6 +139,7 @@
     treeVersion: TREE_VERSION,
     timer: { drillTimer: false, reveal: 'each', hideMockTimer: false },
     theme: 'auto',
+    accent: 'coral',                  // colour theme: coral or blue; separate from light and dark
     reminder: { on: false, time: '19:00' },
     savedConfigs: [],
     openSubjects: [],                 // subjects left open on Home (heatmap and bank coverage)
@@ -163,6 +166,7 @@
       }
     }
     out.weightsVersion = WEIGHTS_VERSION;
+    if (!ACCENTS.some(a => a[0] === out.accent)) out.accent = 'coral';
     return out;
   }
 
@@ -304,5 +308,5 @@
     }));
   }
 
-  return { TOPICS, EXAM_SESSIONS, TREE, WEIGHTS_VERIFIED, PACE_SEC, EXAM_QUESTIONS, MOCKS, isMock, subjectMock, mockTopic, PRACTICE_TARGET, LEITNER_DAYS, DIFFS, WHY, DEFAULT_SETTINGS, TREE_VERSION, withDefaults, chapters, modules, subjects, moduleIndex, chapterOf, topicCode, suggestName, planModules, looksNew, keepStudied, studiedSet, topicShares, mockShares };
+  return { TOPICS, EXAM_SESSIONS, TREE, WEIGHTS_VERIFIED, PACE_SEC, EXAM_QUESTIONS, MOCKS, isMock, subjectMock, mockTopic, PRACTICE_TARGET, LEITNER_DAYS, DIFFS, WHY, ACCENTS, DEFAULT_SETTINGS, TREE_VERSION, withDefaults, chapters, modules, subjects, moduleIndex, chapterOf, topicCode, suggestName, planModules, looksNew, keepStudied, studiedSet, topicShares, mockShares };
 });
