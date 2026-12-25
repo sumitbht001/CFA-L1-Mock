@@ -57,7 +57,11 @@
     return checks;
   };
   App.deleteQuestions = async function (ids) {
-    const set = new Set(ids);
+    const set = new Set(ids), bad = new Set(App.data.questions.filter(q => q.reported && set.has(q.id)).map(q => q.id));
+    // A reported question that is deleted stays reported in old attempts, or its wrong key would count in readiness again.
+    const touched = bad.size ? App.data.attempts.filter(a => (a.items || []).some(it => bad.has(it.qid) && !it.q.reported)) : [];
+    for (const a of touched) for (const it of a.items) if (bad.has(it.qid)) it.q.reported = true;
+    if (touched.length) await db.putMany('attempts', touched);
     await db.delMany('questions', ids);
     App.data.questions = App.data.questions.filter(q => !set.has(q.id));
     App.refreshBadges();

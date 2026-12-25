@@ -85,7 +85,7 @@ test('readiness: retakes, drills and questions met before change nothing', () =>
     att('full', first.items.map(it => Object.assign({}, it, { ans: 'A' })), 1)      // the same paper again, now known by heart
   ]);
   assert.deepEqual([r.lo, r.hi, r.mid, r.n], [base.lo, base.hi, base.mid, base.n]);
-  assert.deepEqual(r.left, { retakes: missed.length * 2, drills: 100, repeats: 180, unfinished: 0, reported: 0 });
+  assert.deepEqual(r.left, { retakes: missed.length * 2, drills: 100, repeats: 180, unfinished: 0, reported: 0, changed: 0 });
 });
 
 test('readiness: a question first met in a drill does not count when a mock asks it later', () => {
@@ -123,6 +123,44 @@ test('readiness: subjects not tested yet pull the low end down and are named as 
   assert.equal(r.covered, 5); assert.equal(r.state, 'early'); assert.ok(r.lo < 60 && r.hi > 78, `${r.lo}-${r.hi}`);
   assert.equal(ready([att('full', ['ETH', 'QM', 'ECO', 'CF'].flatMap(t => paper(t, 30, 24)))]).state, 'none', 'under half of the exam');
   assert.equal(ready([att('full', Object.keys(FULL).flatMap(t => paper(t, 7, 7)))]).state, 'none', 'seven a subject is too few');
+});
+
+test('readiness: correcting a wrong key corrects the range', () => {
+  const m = fullMock(0.8); m.items.forEach((it, i) => { it.q = { id: it.qid, module: it.q.module, topic: it.q.topic, q: 'Question number ' + i + ' ' + it.qid, A: 'one ' + i, B: 'two ' + i, C: 'three ' + i, ans: 'A' }; });
+  const bank = m.items.map(it => Object.assign({}, it.q)), at = b => S.readiness([m], RS, { now: NOW, bank: b });
+  const base = at(bank), misses = new Set(m.items.filter(it => it.ans === 'B').slice(0, 20).map(it => it.qid));
+  const fixed = at(bank.map(q => misses.has(q.id) ? Object.assign({}, q, { ans: 'B' }) : q));
+  assert.ok(fixed.mid > base.mid + 9, base.mid + ' to ' + fixed.mid); assert.equal(fixed.n, 180);
+  const swapped = at(bank.map(q => Object.assign({}, q, { A: q.C, C: q.A, ans: 'C' })));
+  assert.deepEqual([swapped.mid, swapped.n], [base.mid, 180], 'the same choices in another order');
+  const typo = at(bank.map(q => Object.assign({}, q, { q: q.q + '?', A: q.A + ' %' }))); assert.equal(typo.mid, base.mid, 'a corrected word');
+  const rebuilt = at(bank.map((q, i) => i ? q : Object.assign({}, q, { A: 'new', B: 'newer', C: 'newest', ans: 'C' }))); assert.equal(rebuilt.left.changed, 1); assert.equal(rebuilt.n, 179);
+  const reused = at(bank.map((q, i) => i ? q : { id: q.id, q: 'Something else entirely, under a number that was used before', A: 'x', B: 'y', C: 'z', ans: 'C' })); assert.deepEqual([reused.mid, reused.n], [base.mid, 180], 'an id used again for another question');
+});
+
+test('readiness: a mock opened for a look does not use up its questions', () => {
+  const paper1 = fullMock(0.75, 1), look = att('full', paper1.items.map((it, i) => Object.assign({}, it, i < 5 ? { timeMs: 40000 } : { ans: null, timeMs: 0 })), 2);
+  const r = ready([look, paper1]); assert.equal(r.n, 175); assert.equal(r.left.repeats, 5); assert.equal(r.left.unfinished, 180);
+  assert.ok(r.met(Object.assign({ id: paper1.items[9].qid }, paper1.items[9].q))); assert.ok(!r.met({ id: 'never' }));
+});
+
+test('readiness: each session of a full mock is judged by itself', () => {
+  const m = fullMock(0.75), second = config.EXAM_SESSIONS[1];
+  m.items.forEach(it => { if (second.includes(it.q.topic) || second.some(t => TOPIC_MOD[t] === it.q.module)) it.ans = null; });
+  const r = ready([m]); assert.equal(r.n, 90); assert.equal(r.left.unfinished, 90); assert.equal(r.covered, 5); assert.notEqual(r.state, 'not');
+  const two = ready([att('full', second.flatMap(t => paper(t, 18, 14)))]); assert.notEqual(two.state, 'none', 'session 2 alone is half the exam');
+});
+
+test('readiness: untested subjects keep the range open at both ends, and nothing is ever certain', () => {
+  const weak = ready([att('full', config.EXAM_SESSIONS[0].flatMap(t => paper(t, 18, 11)))]);
+  assert.ok(weak.hi >= 70 && weak.state === 'early', JSON.stringify([weak.lo, weak.hi, weak.state]));
+  const all = ready([att('full', Object.keys(FULL).flatMap(t => paper(t, 8, 8)))]); assert.ok(all.lo < 100, all.lo + '-' + all.hi); assert.equal(all.state, 'on');
+});
+
+test('readiness: a reported question stays out after it is deleted; a reused id is a new question', () => {
+  const m = fullMock(0.6); m.items[0].q.reported = true; assert.equal(ready([m]).left.reported, 1);
+  const ask = (text, d) => att('quant', paper('QM', 22, 15, 'n').map((it, i) => Object.assign(it, { q: Object.assign({}, it.q, { q: text + ' number ' + i }) })), d);
+  assert.equal(ready([ask('What is the present value of the annuity', 5), ask('Which hypothesis test suits two dependent samples', 1)]).byTopic.QM.n, 44);
 });
 
 test('questions per day and streaks use local days', () => {

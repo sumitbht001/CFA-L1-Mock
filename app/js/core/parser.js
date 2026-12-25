@@ -171,14 +171,16 @@
     const chapter = config.chapterOf(ctx.tree, res.code);
 
     const wrongIn = pick(o, ALIAS.wrong), wrong = {};
-    if (wrongIn && typeof wrongIn === 'object') for (const k of Object.keys(wrongIn)) { const L = letterOf(k, {}); if (L && L !== ans && wrongIn[k] != null && String(wrongIn[k]).trim()) wrong[L] = String(wrongIn[k]).trim(); }
+    if (wrongIn && typeof wrongIn === 'object') for (const k of Object.keys(wrongIn)) { const L = letterOf(k, {}); if (L && wrongIn[k] != null && String(wrongIn[k]).trim()) wrong[L] = String(wrongIn[k]).trim(); }
+    // A note on why the keyed choice is wrong is not shown, but kept apart: the question checks read it as a sign of a wrong key.
+    const denied = wrong[ans] && /[a-z]{3}/i.test(wrong[ans]) && !/^(?:n\/a|none|correct|right)\b/i.test(wrong[ans]) && !/\b(?:is|this is|the) (?:the )?(?:correct|right|key)/i.test(wrong[ans]) ? wrong[ans] : ''; delete wrong[ans];
     const diffIn = String(pick(o, ALIAS.diff) || 'exam').trim().toLowerCase();
     const stem = String(q).trim();
     const id = pick(o, ALIAS.id) != null ? String(pick(o, ALIAS.id)).trim().slice(0, 80) : util.stemId(stem);
     const formulas = formulaIds(pick(o, ALIAS.formulas));
     return {
       q: {
-        ...(formulas.length ? { formulas } : {}),
+        ...(formulas.length ? { formulas } : {}), ...(denied ? { denied } : {}),
         id, topic: chapter ? chapter.topic : String(o.topic || ctx.defaultTopic || 'QM').toUpperCase(), module: res.code,
         los: String(pick(o, ALIAS.los) || '').trim(), diff: DIFF[diffIn] || 'exam',
         q: stem, A: opts.A, B: opts.B, C: opts.C, ans, why: String(why).trim(), wrong,

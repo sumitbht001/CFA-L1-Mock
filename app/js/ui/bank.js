@@ -39,7 +39,7 @@
       const c = checks, found = Object.keys(quality.KINDS).filter(k => c.counts[k]);
       el.innerHTML = `<div class="sh"><h3>Question checks</h3><span class="small mute">${c.checked ? many(c.checked, 'question') + ' checked by you' : ''}</span></div>
         <p>${c.look ? `<b>${many(c.look, 'question')} of ${c.n.toLocaleString('en-US')} need${c.look === 1 ? 's' : ''} a look.</b> Open a group, read each one, then fix it or press Looks fine.` : `Nothing stands out in your ${many(c.n, 'question')}.`}</p>
-        ${found.length ? `<div class="qkinds">${found.map(k => `<button type="button" class="btn sm" data-look="${k}" aria-pressed="${filt.status === 'look:' + k}">${esc(quality.KINDS[k])} <b class="num">${c.counts[k]}</b></button>`).join('')}</div>` : ''}
+        ${found.length ? `<div class="qkinds">${found.map(k => `<button type="button" class="btn sm" data-look="${k}" aria-pressed="${filt.status === 'look:' + k}">${esc(quality.KINDS[k])} <b class="num">${c.counts[k].toLocaleString('en-US')}</b></button>`).join('')}</div>` : ''}
         ${c.notes.map(t => `<p class="small">${esc(t)}</p>`).join('')}
         <p class="note">This finds contradictions and gaps inside a question. It cannot tell whether the finance is right or whether a question is at exam level: compare with the curriculum or an official mock for that.</p>`;
     };
@@ -125,6 +125,8 @@
         <label class="chk"><input type="checkbox" id="e_rep" ${q.reported ? 'checked' : ''}><span class="box">✓</span><span>Reported wrong key (kept out of mocks and drills)</span></label>
         <label class="chk"><input type="checkbox" id="e_chk" ${quality.isChecked(q) ? 'checked' : ''}><span class="box">✓</span><span>Checked by me</span></label></div></div>`;
     const v = await App.dialog({
+      // Another text or key needs another look: the tick goes, and can be set again.
+      onOpen: d => d.addEventListener('input', e => { if (['e_q', 'e_A', 'e_B', 'e_C', 'e_ans', 'e_why'].includes(e.target.id)) d.querySelector('#e_chk').checked = false; }),
       title: 'Edit question', body, buttons: [{ label: 'Cancel', value: 'cancel', cls: 'ghost' }, { label: 'Save', value: 'ok', cls: 'solid' }],
       validate: (x, d) => { const miss = ['q', 'A', 'B', 'C', 'why'].filter(k => !d.querySelector('#e_' + k).value.trim()); return miss.length ? 'Fill in: ' + miss.map(k => k === 'q' ? 'question' : k === 'why' ? 'explanation' : 'choice ' + k).join(', ') : ''; },
       collect: (x, d) => {
@@ -135,6 +137,7 @@
       }
     });
     if (!v) return false;
+    if (v.denied && v.ans !== q.ans) { if (!v.wrong[q.ans]) v.wrong[q.ans] = v.denied; delete v.denied; }      // the pack's own note fits again once the key is corrected
     if (v.wrong[v.ans]) delete v.wrong[v.ans];
     if (v.checked) v.checked = quality.stamp(v); else delete v.checked;
     await App.putQuestions([v]);

@@ -167,3 +167,11 @@ test('a hostile stem is stored as text, not markup', () => {
   assert.equal(r.valid[0].q, '<img src=x onerror=alert(1)> What?');
   assert.equal(util.esc(r.valid[0].q), '&lt;img src=x onerror=alert(1)&gt; What?');
 });
+
+test('a note on why the keyed choice is wrong is kept apart, never shown, and stays out of shared packs', () => {
+  const line = o => JSON.stringify(Object.assign({ module: '1.0.6', q: 'Which covenant is negative?', A: 'Paying taxes', B: 'A debt limit', C: 'Keeping insurance', ans: 'C', why: 'Negative covenants restrict the issuer.' }, o));
+  const one = o => parseImport(line(o), { tree }).valid[0], q = one({ wrong: { A: 'Affirmative.', C: 'Affirmative as well.' } });
+  assert.deepEqual(q.wrong, { A: 'Affirmative.' }); assert.equal(q.denied, 'Affirmative as well.');
+  assert.ok(!require('../app/js/core/parser.js').packText([q]).includes('denied'));
+  for (const C of ['Correct answer.', 'n/a', '-', 'This is the correct choice.', '']) assert.ok(!('denied' in one({ wrong: { A: 'x', B: 'y', C } })), C);
+});

@@ -17,9 +17,9 @@
   const remove = (list, from, to) => tidy(tidy(list).flatMap(([a, b]) => [[a, Math.min(b, from)], [Math.max(a, to), b]]));
   /** Is all of from..to highlighted already? */
   const covers = (list, from, to) => tidy(list).some(([a, b]) => a <= from && b >= to);
-  /** The text, escaped, with <mark> around the ranges. */
+  /** The text, escaped, with <mark> around the ranges. Line breaks count as one letter, as the browser counts them. */
   function html(text, list) {
-    const s = String(text == null ? '' : text); let at = 0, out = '';
+    const s = String(text == null ? '' : text).replace(/\r\n?/g, '\n'); let at = 0, out = '';
     for (const [a, b] of tidy(list)) { if (a >= s.length) break; out += util.esc(s.slice(at, a)) + '<mark>' + util.esc(s.slice(a, b)) + '</mark>'; at = Math.min(b, s.length); }
     return out + util.esc(s.slice(at));
   }

@@ -1,3 +1,4 @@
+// Highlighter marks and colour themes.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const M = require('../app/js/core/marks.js');
@@ -17,6 +18,7 @@ test('highlights: text is always escaped, with marks around the right letters', 
   assert.equal(M.html('<img src=x>', []), '&lt;img src=x&gt;');
   assert.equal(M.html('short', [[2, 99], [200, 300]]), 'sh<mark>ort</mark>');
   assert.equal(M.html(null, null), '');
+  assert.equal(M.html('one\r\ntwo three', [[4, 7]]), 'one\n<mark>two</mark> three', 'a Windows line break is one letter on screen');
 });
 
 test('colour setting: coral for old settings and for anything unknown', () => {

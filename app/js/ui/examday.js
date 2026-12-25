@@ -19,7 +19,7 @@
     const { clock, makeClock, setAnswer, toggleStrike, finish } = kit;
     App.setMockRunning(true); document.body.classList.add('examday');
     if (App.api && s.fullscreen) App.api.setFullScreen(true);
-    let activeSince = null, lastSave = Date.now(), brk = null, ending = false, listOpen = false, filter = 'all', shown = null;
+    let activeSince = null, started = 0, lastSave = Date.now(), brk = null, ending = false, listOpen = false, filter = 'all', shown = null;
     const clk = makeClock(s, { onTick: tick, onExpire: () => endPart(true) });
     const part = () => s.parts[s.part], two = s.parts.length > 1, last = () => s.part === s.parts.length - 1;
     const inPart = () => s.items.slice(part().from, part().to), count = f => inPart().filter(it => passes(it, f)).length;
@@ -98,7 +98,7 @@
     // ---------------------------------------------------------------- moving through it
     function startPart() {
       if (brk) { brk.stop(); brk = null; }
-      s.stage = 'run'; s.breakRemainingMs = null; listOpen = false; filter = 'all';
+      started = Date.now(); s.stage = 'run'; s.breakRemainingMs = null; listOpen = false; filter = 'all';
       enter(part().from); save(); render(); clk.start();
     }
     function tick() {
@@ -164,6 +164,7 @@
     view.addEventListener('click', async e => {
       if (e.target.closest('[data-opt]') && picked().length) { e.preventDefault(); return; }                    // dragging over a choice is not answering
       const b = e.target.closest('button'); if (!b) return;
+      if (e.detail > 1 && b.hasAttribute('data-next') && Date.now() - started < 800) return;                     // the second half of a double-click on Start
       if (b.hasAttribute('data-start')) return startPart();
       if (b.hasAttribute('data-notnow')) { await App.clearSession(); if (App.api) App.api.setFullScreen(false); return App.go('mocks'); }
       if (b.hasAttribute('data-finish')) return askFinish();
@@ -175,7 +176,8 @@
       if (b.hasAttribute('data-prev')) return go(s.idx - 1);
       if (b.hasAttribute('data-next')) return go(s.idx + 1);
     });
-    const onKey = e => { if (e.key === 'Escape' && !document.querySelector('#dlg[open]')) e.preventDefault(); };
+    // Escape would leave full screen, and an arrow key would move the answer to the next choice.
+    const onKey = e => { if (!document.querySelector('#dlg[open]') && (e.key === 'Escape' || (/^Arrow/.test(e.key) && e.target.name === 'xd'))) e.preventDefault(); };
     const onHide = () => { if (document.hidden) save(); };
     document.addEventListener('keydown', onKey); document.addEventListener('visibilitychange', onHide); document.addEventListener('selectionchange', syncPen);
     return {

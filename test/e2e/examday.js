@@ -52,7 +52,8 @@ async function launch() {
   await win.waitForTimeout(700);
   check('exam day: the introduction is not timed and wants the pledge first', await S(() => document.querySelector('[data-start]').disabled && App.data.session.parts[0].remainingMs === 135 * 60000 && App.data.session.parts.length === 2));
   await shot('02-introduction');
-  await click('.xd-pledge'); await click('[data-start]'); await win.waitForSelector('.xd-stem');
+  await click('.xd-pledge'); await win.dblclick('[data-start]'); await win.waitForSelector('.xd-stem');
+  check('exam day: a double-click on Start does not skip question 1', await S(() => App.data.session.idx === 0));
   const plain = await S(() => { const t = document.querySelector('.xd').innerText, q = App.data.session.items[0].q; return { code: t.includes(q.module), los: /Secret outcome/.test(t), pace: /pace/i.test(t), conf: /sure/i.test(t), sub: CFA.config.subjects(App.settings()).some(x => t.includes(x.name)), bg: getComputedStyle(document.querySelector('.xd')).backgroundColor, body: getComputedStyle(document.body).backgroundColor, html: /<b>statement<\/b>/.test(t) }; });
   check('exam day: no subject, outcome, pace or confidence on the screen', !plain.code && !plain.los && !plain.pace && !plain.conf && !plain.sub, JSON.stringify(plain));
   check('exam day: always a white screen, also with the dark theme; question text stays text', plain.bg === 'rgb(255, 255, 255)' && plain.body === 'rgb(255, 255, 255)' && plain.html);
@@ -61,6 +62,8 @@ async function launch() {
   await click('.xd-opt[data-opt=B]');
   await win.click('.xd-opt[data-opt=C]', { button: 'right' });
   check('exam day: click answers, right-click crosses out', await S(() => App.data.session.items[0].ans === 'B' && document.querySelector('.xd-opt.on').dataset.opt === 'B' && document.querySelector('.xd-opt.struck').dataset.opt === 'C'));
+  await click('.xd-opt[data-opt=B]'); await win.keyboard.press('ArrowRight'); await win.keyboard.press('ArrowUp');
+  check('exam day: arrow keys never change an answer', await S(() => App.data.session.items[0].ans === 'B' && App.data.session.idx === 0));
 
   // ---------------------------------------------------------------- highlighter
   const stem = await text('.xd-stem'), from = stem.indexOf('two bonds'), to = from + 'two bonds & asks'.length;
@@ -138,7 +141,7 @@ async function launch() {
   });
   await win.waitForSelector('.qkinds');
   const qc = await S(() => ({ head: document.querySelector('#qc').innerText.replace(/\s+/g, ' '), rows: [...document.querySelectorAll('#bl>li')].map(l => [l.querySelector('[data-edit]').dataset.edit, l.querySelectorAll('.qrem li').length]).join('|') }));
-  check('checks: the Bank says how many need a look and why, and leaves the good one alone', /2 questions of 3 need a look/.test(qc.head) && /The key may be wrong 1/.test(qc.head) && /Something is missing 1/.test(qc.head) && /cannot tell whether the finance is right/.test(qc.head) && qc.rows === 'ok,0|badkey,1|thin,1', JSON.stringify(qc));
+  check('checks: the Bank says how many need a look and why, and leaves the good one alone', /2 questions of 3 need a look/.test(qc.head) && /The key may be wrong 1/.test(qc.head) && /Something is missing or mixed up 1/.test(qc.head) && /cannot tell whether the finance is right/.test(qc.head) && qc.rows === 'ok,0|badkey,1|thin,1', JSON.stringify(qc));
   await click('[data-look=key]');
   check('checks: a group shows only its questions, with the reason', (await S(() => document.querySelectorAll('#bl>li').length)) === 1 && /gives the number in A \(3,993\) and never the one in B/.test(await text('#bl .qrem')) && await S(() => document.querySelector('#bf').status.value === 'look:key'));
   await shot('08-question-checks');
@@ -149,6 +152,16 @@ async function launch() {
   await win.waitForFunction(() => /Nothing stands out/.test(document.querySelector('#qc').innerText));
   const keep = await S(async () => { const q = (await CFA.db.getAll('questions')).find(q => q.id === 'thin'); const e = (App.go('bank'), 0); return { saved: CFA.quality.isChecked(q), pack: CFA.parser.packText([q]).includes('checked') }; });
   check('checks: "Looks fine" is saved with the question, and stays out of shared files', keep.saved && !keep.pack, JSON.stringify(keep));
+  await win.waitForSelector('[data-edit=thin]'); await click('[data-edit=thin]'); await win.waitForSelector('#e_ans');
+  const tick = await S(() => document.querySelector('#e_chk').checked); await win.selectOption('#e_ans', 'B'); await dlg('ok'); await win.waitForFunction(() => App.qById('thin').ans === 'B');
+  check('checks: another key takes the "checked" tick away', tick && await S(() => !CFA.quality.isChecked(App.qById('thin'))));
+  check('checks: a reported question that is deleted stays out of readiness', await S(async () => {
+    const q = App.qById('thin'), at = Date.now(); q.reported = true; await App.putQuestions([q]);
+    App.data.attempts = [{ id: 'att-thin', kind: 'quant', timed: true, title: 'x', created: at, finished: at, items: [{ qid: 'thin', q: { id: 'thin', module: q.module, topic: 'QM', q: q.q, A: q.A, B: q.B, C: q.C, ans: 'A' }, ans: 'A' }] }, ...App.data.attempts];
+    await App.deleteQuestions(['thin']);
+    const kept = (await CFA.db.getAll('attempts')).find(a => a.id === 'att-thin'); App.data.attempts = App.data.attempts.filter(a => a.id !== 'att-thin'); await CFA.db.delMany('attempts', ['att-thin']);
+    return kept.items[0].q.reported === true;
+  }));
   await S(() => App.go('import')); await win.waitForSelector('#paste');
   await win.fill('#paste', JSON.stringify({ module: '1.0.6', q: 'At 5%, 100 a year for 3 years is worth closest to:', A: '272', B: '286', C: '300', ans: 'C', why: 'PV = 100 × 2.72325 = 272.32 for an ordinary annuity.' }));
   await click('[data-preview]'); await win.waitForSelector('#pv .odd');

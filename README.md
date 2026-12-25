@@ -74,14 +74,14 @@ The **Formulas** tab holds the Finance Formula Bench: 162 formulas (129 for Leve
 
 A score is only as good as the questions. **Bank → Question checks** reads your whole bank on this computer and lists what looks wrong:
 
-- **The key may be wrong:** the working names another letter, ends at the number of another choice, or two choices are the same.
+- **The key may be wrong:** the working names another letter, ends at the number of another choice, a note explains why the keyed choice is wrong, or two choices are the same.
 - **You and the key disagree:** you chose the same other answer at least twice and marked it Sure.
-- **Something is missing:** hardly any working, only one wrong choice explained, or an exhibit that is not in the text.
+- **Something is missing or mixed up:** hardly any working, only one wrong choice explained, notes that look swapped, or an exhibit that is not in the text.
 - **Nearly the same as another**, and **Not how the exam asks** (EXCEPT, "all of the above", a right answer that is much longer than the others).
 
 For each one: **Edit** it, press **Looks fine** (it stays checked until its text or key changes), **Copy for Claude** to have the key double-checked, or **Report wrong key** to keep it out of mocks and drills. It also says when one letter, or the longest choice, is right too often. The import preview shows the same remarks before you save.
 
-The checks find contradictions and gaps. They cannot tell whether the finance is right or whether a question is at exam level; only the curriculum, an official mock or a person can.
+The checks find contradictions and gaps. They cannot tell whether the finance is right or whether a question is at exam level; only the curriculum, an official mock or a person can. In our own trial with 70 good questions and 140 copies with a wrong key, every wrong key was found when the notes on the wrong choices were there, and half without them; one good question got a remark.
 
 ## Subject mocks (1.6)
 
@@ -160,6 +160,6 @@ Keep the `appId` (`com.cfal1mock.app`) and the product name the same. Changing e
 ## Notes
 
 - **Exam weights** are CFA Institute's 2027 Level I ranges as of December 2026, taken from search results because the page could not be opened from the build machine. Compare them once in Settings with cfainstitute.org. Version 1.6 corrected Derivatives and Alternative Investments to 6–9%; ranges you edited yourself are left alone.
-- **Readiness is a range, not a pass prediction.** It counts only the first time you meet a question, in a timed mock you answered at least half of; drills, retakes and questions met before are left out. Newer answers weigh more, and subjects not tested yet pull the low end down. It stays blank until there are 60 such answers on subjects worth half the exam. Click the tile on Home to see how it is worked out. CFA Institute does not publish the percentage needed to pass; 70% is a practice target.
+- **Readiness is a range, not a pass prediction.** It counts only the first time you meet a question, in a session of a timed mock you answered at least half of; drills, retakes and questions met before are left out. Newer answers weigh more. Subjects without enough answers count as guessing at the low end and as 85% right at the high end, so the range stays wide until every subject is tested. If you correct a wrong key in the Bank, earlier answers are marked with the new key. It stays blank until there are 60 such questions, on subjects worth half the exam. Click the tile on Home to see how it is worked out. CFA Institute does not publish the percentage needed to pass; 70% is a practice target.
 - **The daily reminder** shows while the app is open (minimised is fine). Turn on "Open CFA L1 Mock minimised when I sign in" to keep it working.
 - **Portable notifications:** Windows may not show them for the portable exe, because it has no Start menu shortcut. The installed version shows them.

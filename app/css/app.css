@@ -29,7 +29,7 @@
 --acc3:204,66,41;--acc3d:255,132,102;--bad3:204,66,41;--bad3d:255,132,102;--good3:33,71,207;--good3d:147,171,255;--pen3:33,71,207;--pen3d:147,171,255;
 --penl:light-dark(#dbe4ff,#232e57);--hero1:light-dark(rgba(214,72,46,.94),rgba(170,56,36,.9));--hero2:light-dark(rgba(240,128,92,.88),rgba(190,90,64,.82));
 --t1:light-dark(#a3301b,#ffc6b8);--t2:light-dark(#8f3a28,#f6c8bc);--t4:light-dark(#1d3aa8,#cdd8ff);--t5:light-dark(#142d8f,#e2e8ff);
---m1:light-dark(#ef8f79,#b5523d);--m2:light-dark(#f6bfb0,#8a4a3b);--m3:light-dark(#c9bfba,#6f6762);--m4:light-dark(#a9bcf7,#4a62b8);--m5:light-dark(#5c7cf0,#7d97ff);--ms:light-dark(#d9cfca,#5d5551);
+--m1:light-dark(#ef8f79,#b5523d);--m2:light-dark(#f6bfb0,#8a4a3b);--m3:light-dark(#c9bfba,#6f6762);--m4:light-dark(#a9bcf7,#4a62b8);--m5:light-dark(#5c7cf0,#7d97ff);--ms:light-dark(#d9cfca,#5d5551);--boxline:light-dark(rgba(110,52,36,.3),rgba(255,255,255,.25));
 --sans:"Archivo",system-ui,sans-serif;--serif:"Source Serif 4",Georgia,serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
 /* Blue (Settings → Colour). Blue is the accent here, so right answers turn green and wrong ones red. */
 :root[data-accent=blue]{
@@ -45,13 +45,13 @@
 --penl:light-dark(#d3e2fb,#22365a);--hero1:light-dark(rgba(24,76,164,.95),rgba(25,66,138,.92));--hero2:light-dark(rgba(52,112,208,.92),rgba(42,92,172,.86));
 --h1:light-dark(#fbd2cb,#5c2a24);--h2:light-dark(#fde5e0,#3b2524);--h3:light-dark(#e8ecf1,#252b34);--h4:light-dark(#d2eedd,#1d3a2b);--h5:light-dark(#a6dfbe,#28573d);
 --t1:light-dark(#9c2413,#ffc9bf);--t2:light-dark(#8a3527,#f6cbc3);--t4:light-dark(#0f5a32,#bdeccf);--t5:light-dark(#0a4626,#d6f6e2);
---m1:light-dark(#ec8a7b,#b25245);--m2:light-dark(#f5bcb3,#874a42);--m3:light-dark(#bcc5cf,#626c78);--m4:light-dark(#8fd1ab,#3d7f5b);--m5:light-dark(#3da26c,#62c48e);--ms:light-dark(#ccd5df,#525c68);
+/* red and green differ in lightness too, for colour-blind eyes */--m1:light-dark(#c9281d,#e0503f);--m2:light-dark(#ee7d74,#7a3a32);--m3:light-dark(#bcc5cf,#626c78);--m4:light-dark(#a5e5ca,#3f8a6b);--m5:light-dark(#3fae85,#8fe0b2);--boxline:light-dark(rgba(24,58,110,.32),rgba(255,255,255,.25));--ms:light-dark(#ccd5df,#525c68);
 --glass:light-dark(rgba(255,255,255,.62),rgba(31,38,49,.55));--glass2:light-dark(rgba(255,255,255,.44),rgba(38,46,59,.42));--glass3:light-dark(rgba(255,255,255,.82),rgba(27,33,43,.82));
 --solid:light-dark(#fbfcfe,#1b2129);--field:light-dark(rgba(244,247,252,.88),rgba(8,11,15,.4));--fill:light-dark(rgba(60,90,130,.09),rgba(255,255,255,.07));--shc:light-dark(rgba(28,60,110,.09),rgba(0,0,0,.38));
 --blob1:light-dark(rgba(88,148,255,.3),rgba(38,88,190,.3));--blob2:light-dark(rgba(130,200,255,.32),rgba(40,120,170,.22));
 --blob3:light-dark(rgba(128,146,255,.22),rgba(70,86,210,.22));--blob4:light-dark(rgba(150,215,225,.24),rgba(40,120,130,.16))}
 :root[data-accent=blue] .fx-modes .badge{background:var(--coral)}
-:root[data-accent=blue] .top .brand img{filter:hue-rotate(208deg) saturate(.85)}
+:root[data-accent=blue] .top .brand img{filter:hue-rotate(208deg) saturate(.85);box-shadow:0 6px 14px light-dark(rgba(204,66,41,.28),rgba(0,0,0,.4))}      /* the filter turns the shadow as well */
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 /* The printed booklet: the exam view and the question paper keep the 1.x look on solid white. */
 body.exam,#paper{--bg:light-dark(#fff,#141312);--rule:light-dark(#f2b8ab,#5b332b);--tint:light-dark(#fff4f1,#1f1a18);--pent:light-dark(#eff3ff,#191e31);
@@ -153,7 +153,7 @@ input:disabled+.bub{opacity:.45}
 .opt.right input:disabled+.bub,.opt.miss input:disabled+.bub{opacity:1}
 .pick:has(input:disabled){cursor:default;color:var(--mute)}
 .chk{position:relative;display:inline-flex;align-items:center;gap:9px;min-height:36px;cursor:pointer}
-.chk .box{flex:none;width:22px;height:22px;border-radius:7px;border:1.5px solid light-dark(rgba(110,52,36,.3),rgba(255,255,255,.25));background:var(--field);display:grid;place-items:center;font-size:13px;color:transparent;transition:background .15s,border-color .15s}
+.chk .box{flex:none;width:22px;height:22px;border-radius:7px;border:1.5px solid var(--boxline);background:var(--field);display:grid;place-items:center;font-size:13px;color:transparent;transition:background .15s,border-color .15s}
 .chk input:checked+.box{background:var(--coral);border-color:var(--coral);color:#fff}
 .chk input:focus-visible+.box{outline:3px solid var(--pen);outline-offset:2px}
 .chk input:disabled+.box{opacity:.4}
@@ -209,6 +209,7 @@ select{padding-right:28px}
 .hero .btn:hover{background:rgba(255,255,255,.26)}
 .hero .btn.solid{background:#fff;color:var(--coral2);border-color:#fff;box-shadow:0 6px 16px rgba(120,30,15,.22)}
 .hero .btn.solid:hover{filter:none;background:#fff8f6}
+:root[data-accent=blue] .hero .btn.solid:hover{background:#f4f8ff}
 .ring{position:relative;width:148px;height:148px;display:grid;place-items:center;text-align:center}
 .ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:12;stroke-linecap:round}
@@ -674,12 +675,12 @@ pre.prompt{background:var(--field);border:1px solid var(--rule);border-radius:14
 /* Dialog and toast */
 dialog{border:1px solid var(--gline);border-radius:26px;background:var(--glass3);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);box-shadow:inset 0 1px 0 var(--ghi),0 30px 80px light-dark(rgba(60,20,12,.28),rgba(0,0,0,.6))}
 dialog::backdrop{background:light-dark(rgba(60,28,22,.22),rgba(0,0,0,.5));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-:root[data-accent=blue] dialog::backdrop{background:light-dark(rgba(20,40,72,.24),rgba(0,0,0,.5))}
+:where(:root[data-accent=blue]) dialog::backdrop{background:light-dark(rgba(20,40,72,.24),rgba(0,0,0,.5))}
 dialog .dh{border-bottom:1px solid var(--rule);padding:18px 22px}
 dialog .db{padding:18px 22px}
 dialog .df{border-top:1px solid var(--rule);padding:14px 22px}
 #toast div{background:light-dark(rgba(34,26,24,.95),rgba(246,239,235,.97));color:light-dark(#fff,#1d1715);box-shadow:0 10px 30px rgba(0,0,0,.18);font-size:14.5px}
-:root[data-accent=blue] #toast div:not(.err){background:light-dark(rgba(24,32,43,.95),rgba(232,238,246,.97));color:light-dark(#fff,#151c25)}
+:where(:root[data-accent=blue]) #toast div:not(.err){background:light-dark(rgba(24,32,43,.95),rgba(232,238,246,.97));color:light-dark(#fff,#151c25)}
 #toast div.err{background:var(--badf);color:#fff}
 .foot{border-top:1px solid var(--rule)}
 
@@ -811,6 +812,8 @@ body.examday dialog{border-radius:10px;box-shadow:0 20px 60px rgba(20,34,48,.35)
 body.examday .btn.solid{background:#1f5c99;border-color:#1f5c99;color:#fff}
 body.examday .btn{border-radius:6px}
 body.examday dialog::backdrop{background:rgba(27,37,48,.5);-webkit-backdrop-filter:none;backdrop-filter:none}
+body.examday #toast div{background:rgba(24,32,43,.95);color:#fff}
+body.examday #toast div.err{background:#b92d1b}
 
 /* Wider breakpoints now that the sidebar takes 248 px */
 @media(max-width:1420px){.fx-body,.fx-rgrid{grid-template-columns:minmax(0,1fr)}.fx-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.spark{grid-template-columns:repeat(3,minmax(0,1fr))}}

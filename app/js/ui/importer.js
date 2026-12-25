@@ -54,6 +54,7 @@
     const run = () => {
       draft = ta.value;
       preview = parser.parseImport(ta.value, { tree: s.tree, bank: App.data.questions.map(q => ({ id: q.id, q: q.q })), defaultModule: $('#defMod').value, remap, now: Date.now() });
+      preview.odd = quality.checkNew(preview.valid, App.data.questions);
       showPreview();
     };
     // Modules the questions ask for that aren't in the tree: create them here, or send the lines to a module that is.
@@ -77,7 +78,7 @@
       const p = preview, pv = $('#pv');
       if (!p.found && !p.errors.length) { pv.innerHTML = '<p class="note warn">No questions found in the pasted text.</p>'; return; }
       const chips = `<div class="sum"><span class="chip solid">${p.valid.length} ready to save</span>${p.duplicates.length ? `<span class="chip">${p.duplicates.length} duplicate${p.duplicates.length === 1 ? '' : 's'}</span>` : ''}${p.errors.length ? `<span class="chip coral">${p.errors.length} error${p.errors.length === 1 ? '' : 's'}</span>` : ''}${p.unknown.length ? `<span class="chip coral">${p.unknown.length} unknown module${p.unknown.length === 1 ? '' : 's'}</span>` : ''}</div>`;
-      const unknown = unknownHtml(p), odd = new Map(p.valid.map(q => [q, quality.checkOne(q)]).filter(x => x[1].length)), oddN = odd.size;
+      const unknown = unknownHtml(p), odd = p.odd, oddN = odd.size;
       const errors = p.errors.length ? `<h3>Errors (not imported)</h3><ul class="plist" data-list="errors">${p.errors.map(e => `<li><span class="ln">line ${e.line}</span><span>${esc(e.reason)}</span></li>`).join('')}</ul>` : '';
       const dups = p.duplicates.length ? `<h3>Duplicates (skipped)</h3><ul class="plist" data-list="duplicates">${p.duplicates.map(d => `<li><span class="ln">line ${d.line}</span><span class="st">${esc(d.stem.slice(0, 140))}</span><span class="small mute">${esc(d.where)}</span></li>`).join('')}</ul>` : '';
       const valid = p.valid.length ? `<h3>Ready to save</h3><ul class="plist" data-list="valid">${p.valid.map(q => `<li><span class="ln">line ${q._line}</span><span class="chip">${esc(q.module)}</span><span class="chip">${esc(q.diff)}</span><span class="st">${esc(q.q.slice(0, 140))}</span><span class="small">key ${esc(q.ans)}</span>${odd.has(q) ? `<span class="small warn-t odd">${odd.get(q).map(r => esc(r.text)).join(' ')}</span>` : ''}</li>`).join('')}</ul>` : '';

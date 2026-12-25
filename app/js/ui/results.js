@@ -37,7 +37,7 @@
         <section class="sheet"><h3>Confidence</h3>
           <table class="wt"><thead><tr><th>Marked</th><th class="r">Right</th><th class="r">Wrong</th><th class="r">Accuracy</th></tr></thead><tbody>
             ${confRow('sure', 'Sure')}${confRow('unsure', 'Unsure')}${confRow('guess', 'Guess')}${confRow('none', 'Not marked')}</tbody></table>
-          <p class="small">${sc.guessedRight ? `<b>${sc.guessedRight}</b> right but guessed: they go into mistake review as well, so the luck gets checked.` : tagged ? 'No lucky guesses this time.' : 'Mark Sure, Unsure or Guess with 1/2/3 to see how well your confidence matches your accuracy.'}</p>
+          <p class="small">${sc.guessedRight ? `<b>${sc.guessedRight}</b> right but guessed: they go into mistake review as well, so the luck gets checked.` : tagged ? 'No lucky guesses this time.' : (att.config || {}).examDay ? 'The exam-day screen has no confidence buttons, as in the exam. Use the practice screen to see how well your confidence matches your accuracy.' : 'Mark Sure, Unsure or Guess with 1/2/3 to see how well your confidence matches your accuracy.'}</p>
           <h3>Missed and blank</h3>${missItems ? `<ul class="misslist">${missItems}</ul><p class="small mute">Click a number to jump to it. A dot marks a blank.</p><p class="small" id="tagnote">${tagNote()}</p>` : '<p class="small">None. Every question right.</p>'}</section>
       </div>
       ${showModules ? `<section class="sheet"><h3>By module</h3><div class="bars">${sc.byModule.slice().sort((a, b) => (order.get(a.code) ?? 1e4) - (order.get(b.code) ?? 1e4)).map(r => R.barRow(r, r.name)).join('')}</div></section>` : ''}

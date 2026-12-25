@@ -6,36 +6,39 @@
 
   // ---------------------------------------------------------------- readiness: the tile, and the page behind it that explains it
   const READY_WORD = { early: 'Too early to judge', not: 'Not yet', close: 'Close', on: 'On track' };
-  const readyNow = () => scoring.readiness(App.data.attempts, App.settings(), { skip: new Set(App.data.questions.filter(q => q.reported).map(q => q.id)) });
+  const readyNow = () => scoring.readiness(App.data.attempts, App.settings(), { skip: new Set(App.data.questions.filter(q => q.reported).map(q => q.id)), bank: App.data.questions });
   function readyTile(r) {
     const some = r.state !== 'none', subs = `${r.covered} of ${r.topics} subjects`;
-    return `<button type="button" class="tile" data-stat="ready" data-ready title="What your timed mocks say so far. Open it to see how it is worked out."><span class="k">Readiness</span><b class="num">${some ? `${r.lo}–${r.hi}<small>%</small>` : '–'}</b><span class="s">${some ? `${READY_WORD[r.state]} · ${subs}` : r.n ? `no range yet · ${subs} tested` : 'take a mock to get one'}</span></button>`;
+    return `<button type="button" class="tile" data-stat="ready" data-ready title="What your timed mocks say so far. Open it to see how it is worked out."><span class="k">Readiness</span><b class="num">${some ? `${r.lo}–${r.hi}<small>%</small>` : '–'}</b><span class="s">${some ? `${READY_WORD[r.state]} · ${subs}` : r.n ? 'no range yet: see what is missing' : 'take a mock to get one'}</span></button>`;
   }
   async function readyDialog() {
     const s = App.settings(), r = readyNow(), T = config.PRACTICE_TARGET, need = r.need, subs = config.subjects(s), thin = subs.filter(t => r.byTopic[t.code] && !r.byTopic[t.code].enough);
     const many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, weeks = r.lastAt ? Math.floor((Date.now() - r.lastAt) / 604800000) : 0;
     const say = {
-      none: `<b>No range yet.</b> It takes ${need.minAnswers} first-try answers in timed mocks, on subjects worth at least half the exam. So far: ${many(r.n, 'answer')}, ${many(r.covered, 'subject')} tested.`,
-      early: `<b>Too early to judge.</b> The range is wide because ${thin.length ? `${many(thin.length, 'subject')} ${thin.length === 1 ? 'has' : 'have'} hardly been tested` : 'there are few recent answers'}.`,
+      none: `<b>No range yet.</b> It takes ${need.minAnswers} questions met for the first time in timed mocks, with at least ${need.minPerTopic} each in subjects worth half the exam. So far: ${many(r.n, 'question')}, and ${many(r.covered, 'subject')} with enough.`,
+      early: `<b>Too early to judge.</b> The range is wide because ${thin.length ? `${many(thin.length, 'subject')} ${thin.length === 1 ? 'has' : 'have'} too few answers` : 'there are few recent answers'}.`,
       not: `<b>Not yet.</b> Even the top of the range is below the ${T}% practice target.`,
       close: `<b>Close.</b> The ${T}% practice target is inside the range.`,
       on: `<b>On track.</b> Even the bottom of the range reaches the ${T}% practice target.`
     }[r.state];
-    const L = r.left, out = [[L.repeats, 'to questions you had met before'], [L.retakes, 'in retakes'], [L.drills, 'in drills and reviews'], [L.unfinished, 'in mocks left mostly blank'], [L.reported, 'to questions you reported']].filter(x => x[0]).map(([n, w]) => `${n} ${w}`);
+    const L = r.left, out = [[L.repeats, 'to questions you had met before'], [L.retakes, 'in retakes'], [L.drills, 'in drills and reviews'], [L.unfinished, 'in sessions left mostly blank'], [L.reported, 'to questions you reported'], [L.changed, 'to questions whose key and choices you changed']].filter(x => x[0]).map(([n, w]) => `${n} ${w}`);
     const rows = subs.filter(t => r.byTopic[t.code]).map(t => { const x = r.byTopic[t.code]; const row = R.barRow({ code: t.code, name: t.name, pct: x.enough ? x.pct : null, correct: x.right, total: x.n }); return x.enough ? row : row.replace(`${x.right}/${x.n}`, x.n ? `${x.n} of ${need.minPerTopic}` : 'not tested'); }).join('');
-    const ready = new Set(App.data.questions.filter(q => !q.reported).map(q => q.topic)), next = thin.find(t => ready.has(t.code));
+    // Only questions never met can fill a subject, so a mock is offered only where there are enough of those.
+    const fresh = {}; for (const q of App.data.questions) if (!q.reported && !r.met(q)) fresh[q.topic] = (fresh[q.topic] || 0) + 1;
+    const next = thin.find(t => (fresh[t.code] || 0) >= need.minPerTopic - r.byTopic[t.code].n), get = !next && thin[0];
     const doubt = App.quality().counts.key;
     const v = await App.dialog({
       title: 'Readiness', onOpen: d => App.applyWidths(d),
       body: `<div class="ready">${r.state === 'none' ? '' : `<p class="big num">${r.lo}–${r.hi}<span>%</span></p>`}<p>${say}</p></div>
-        ${r.state === 'none' ? '' : `<p class="small">If you sat an exam today made of questions like yours, about 8 times in 10 the score would land in this range.${weeks >= 6 ? ` Your last mock was ${weeks} weeks ago, so the range is wider.` : ''}</p>`}
+        ${r.state === 'none' ? '' : `<p class="small">If you sat an exam today made of questions like yours, about 8 times in 10 the score would land in this range.${thin.length ? ` That holds once every subject has enough answers. Until then the range also covers everything from guessing to ${need.high * 100}% right in ${thin.length === 1 ? esc(thin[0].name) : `the ${thin.length} subjects without enough`}.` : ''}${weeks >= 6 ? ` The last mock with questions new to you was ${weeks} weeks ago, so the range is wider.` : ''}</p>`}
         <h3>By subject</h3><div class="bars">${rows}</div>
-        <h3>What counts</h3><p class="small">Only the first time you meet a question, in a timed mock you answered at least half of. A blank counts as wrong, as in the exam. Newer answers count more: after six weeks an answer has half its weight. A subject needs ${need.minPerTopic} answers to be judged; until then it counts as guessing at the low end.</p>
+        <h3>What counts</h3><p class="small">Only the first time you meet a question, in a session of a timed mock you answered at least half of. A blank there counts as wrong, as in the exam. Newer answers count more: after six weeks an answer has half its weight. A subject needs ${need.minPerTopic} answers to be judged. If you correct a wrong key in the Bank, your earlier answers are marked with the new key here.</p>
         <p class="small mute">${out.length ? `Left out: ${esc(out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : out[0])}.` : 'Nothing has been left out.'}</p>
         ${doubt ? `<p class="small"><b>${many(doubt, 'question')} in your bank may have a wrong key</b>, which can pull this range off. See Bank, Question checks.</p>` : ''}
         <p class="note">This is not your chance of passing. CFA Institute does not publish the percentage needed to pass, and your questions may be easier or harder than the exam’s. ${T}% is a practice target.</p>`,
-      buttons: [{ label: 'Close', value: 'cancel', cls: 'ghost' }, { label: next ? `Mock ${next.name}` : 'Take a mock', value: 'mock', cls: 'solid' }]
+      buttons: [{ label: 'Close', value: 'cancel', cls: 'ghost' }, { label: next ? `Mock ${next.name}` : get ? 'Import new questions' : 'Take a mock', value: get ? 'import' : 'mock', cls: 'solid' }]
     });
+    if (v === 'import') App.go('import', get.chapters.length ? { module: get.chapters[0].modules[0].code } : {});
     if (v === 'mock') App.go('mocks', next ? { topic: next.code } : {});
   }
 
