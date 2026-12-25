@@ -56,6 +56,16 @@ The **Formulas** tab holds the Finance Formula Bench: 162 formulas (129 for Leve
 - **Every subject is ready:** the module lists for all ten topics are built in, so questions for any of them can be saved straight away. A line's `module` can be the code (`FI-1.14`) or the title (`Credit Risk`). Saving switches the topic on.
 - **Other modules:** if the questions name modules the app doesn't have, the preview offers **Create these modules**. Each one can instead go to a module you already have, or be skipped.
 
+## Exam day
+
+**Mocks → Begin exam day** runs the whole exam in one sitting: a short introduction (not timed), session 1 (90 questions, 135 minutes), an optional 30-minute break, session 2, then your result.
+
+- The screen is plain and always light, like a test centre's: a clock, one question at a time, **Flag**, right-click to cross out, **Highlight** for text you drag over, a **Question list** with filters (unanswered, answered, flagged), and **Finish**, which asks first. A finished session cannot be opened again.
+- It gives no hints: no subject or learning outcome, no pace, no confidence buttons and no shortcut keys. The practice screen keeps all of those.
+- A subject mock can use the same screen: choose **Screen: Exam day** before you begin.
+- If you close the app, the clock stops and you can resume from Home. Results count like any other mock.
+- The order, times and tools follow what CFA Institute and prep providers have published about the exam. The design is this app's own; the real screen will look different.
+
 ## Subject mocks (1.6)
 
 - **Mocks** lists all ten subjects. Pick one, choose 22 questions (33:00) or 45 (1:07:30), and begin. Every mock runs at the exam's 90 seconds a question.
@@ -127,6 +137,7 @@ Keep the `appId` (`com.cfal1mock.app`) and the product name the same. Changing e
 ## Tests
 
 - `npm test` runs the unit tests: import parser, mock assembly, scoring, timer, spaced repetition, backup and restore, mistake tags and question packs.
+- `test\e2e\examday.js` does the same as the script below for exam-day mode, colours and question checks; the two can run at the same time.
 - `test\e2e\clickthrough.js` drives the real app end to end. It is optional and needs `npm i --no-save playwright`. It uses its own data folders, and `E2E_OUT` sets where its screenshots go. Give it what to run: a built exe (`node test\e2e\clickthrough.js "dist\win-unpacked\CFA L1 Mock.exe"`), or the Electron binary followed by this folder to test the source.
 
 ## Notes

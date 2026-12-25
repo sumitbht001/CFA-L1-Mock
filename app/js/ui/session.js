@@ -1,5 +1,6 @@
 /* Running sessions. Booklet view for drills and review (answers as you go or at the end, pause allowed);
    exam view for mocks (one question per screen, navigator, flags, countdown with pace, warnings, auto-submit, break).
+   The plainer exam-day view is in examday.js.
    State is saved after every answer and every few seconds, so a session resumes after the app is closed. */
 (function () {
   'use strict';
@@ -22,7 +23,7 @@
     const s = {
       id: util.uid(), kind: o.kind, title: o.title, created: Date.now(), view: o.view, reveal: o.reveal || 'each', timed: !!o.timed,
       parts: o.parts.map(p => ({ from: p.from, to: p.to, totalMs: p.totalMs || null, remainingMs: p.totalMs || null, elapsedMs: 0 })),
-      part: 0, stage: 'run', breakRemainingMs: null, paused: false, idx: 0, done: false, autoSubmitted: false,
+      part: 0, stage: o.stage || 'run', breakRemainingMs: null, paused: false, idx: 0, done: false, autoSubmitted: false,
       hideTimer: !!o.hideTimer, fullscreen: !!o.fullscreen, config: o.config || {},
       items: o.questions.map(q => ({ qid: q.id, q: snapshot(q), ans: null, first: null, changes: 0, conf: null, timeMs: 0, flagged: false, at: null, checked: false, struck: [] }))
     };
@@ -34,7 +35,7 @@
   App.views.session = function (view) {
     const s = App.data.session;
     if (!s || s.done) { App.go('dashboard'); return; }
-    const ctl = s.view === 'exam' ? examView(view, s) : bookletView(view, s);
+    const ctl = s.view !== 'exam' ? bookletView(view, s) : s.config && s.config.examDay ? App.examDayView(view, s, { clock, makeClock, setAnswer, toggleStrike, finish }) : examView(view, s);
     App.cleanup = ctl.stop;
   };
 

@@ -30,7 +30,8 @@
     return sessions.map((qs, i) => `<p class="small" data-sess="${i + 1}"><b>Session ${i + 1}: ${qs.length} question${qs.length === 1 ? '' : 's'}.</b> ${config.EXAM_SESSIONS[i].map(c => `${esc(name(c))} ${qs.filter(q => q.topic === c).length}`).join(', ')}.</p>`).join('');
   }
   /** "Economics mock", "Long Economics mock"; Quant and the full mock keep their own names. */
-  function mockTitle(kind, topic) {
+  function mockTitle(kind, topic, examDay) {
+    if (kind === 'full' && examDay) return 'Exam day';
     if (config.MOCKS[kind].topic || kind === 'full') return KIND[kind];
     const t = config.subjects(App.settings()).find(x => x.code === topic), name = t ? t.name : topic || 'Subject';
     return kind === 'subjectLong' ? `Long ${name} mock` : `${name} mock`;
@@ -81,7 +82,7 @@
     opts = opts || {};
     const s = App.settings(), M = config.MOCKS[kind];
     if (kind === 'full' && !s.topics.every(t => t.active)) return App.toast('The full mock unlocks when all ten topics are active.', true);
-    const topic = config.mockTopic(kind, opts), subject = topic && config.subjects(s).find(t => t.code === topic), title = mockTitle(kind, topic);
+    const topic = config.mockTopic(kind, opts), subject = topic && config.subjects(s).find(t => t.code === topic), title = mockTitle(kind, topic, opts.examDay);
     if (kind !== 'full' && !(subject && subject.modules.length)) return App.toast('That subject has no modules any more. Pick another one.', true);
     const r = kind === 'full'
       ? assemble.assembleFull({ questions: App.data.questions, stats: App.data.stats, settings: s })
@@ -101,7 +102,7 @@
       ${empty ? `<p>${empty} of these ${r.modules.length} modules ${empty === 1 ? 'has' : 'have'} no questions yet, so this mock cannot test ${empty === 1 ? 'it' : 'them'}.</p>` : ''}
       ${kind === 'full' ? sessionLines(r.sessions) : ''}
       ${table}
-      <p class="note">Exam conditions: one question per screen, no explanations until the end. Unanswered questions score zero and there is no penalty for guessing.</p>`;
+      <p class="note">${opts.examDay ? 'Exam-day screen: a short introduction comes first, and the clock starts when you press Start.' : 'Exam conditions: one question per screen, no explanations until the end.'} Unanswered questions score zero and there is no penalty for guessing.</p>`;
     const buttons = [{ label: 'Cancel', value: 'cancel', cls: 'ghost' }];
     if (short) buttons.push({ label: 'Go fill it', value: 'fill' });
     buttons.push({ label: short ? `Start anyway with ${got}` : 'Begin', value: 'start', cls: 'solid' });
@@ -113,7 +114,8 @@
       let from = 0; parts = [];
       for (const { length } of r.sessions) if (length) { parts.push({ from, to: from + length, totalMs: Math.round(length * perQ) }); from += length; }
     } else parts = [{ from: 0, to: got, totalMs: Math.round(got * perQ) }];
-    App.newSession({ kind, title, view: 'exam', reveal: 'end', timed: true, parts, questions: r.items, config: { kind, topic: topic || undefined, breakOn: opts.breakOn !== false, fullscreen: !!opts.fullscreen }, hideTimer: opts.hideTimer != null ? opts.hideTimer : s.timer.hideMockTimer, fullscreen: !!opts.fullscreen });
+    App.newSession({ kind, title, view: 'exam', reveal: 'end', timed: true, parts, questions: r.items, stage: opts.examDay ? 'intro' : 'run',
+      config: Object.assign({ kind, topic: topic || undefined, breakOn: !!opts.examDay || opts.breakOn !== false, fullscreen: !!opts.fullscreen }, opts.examDay ? { examDay: true } : {}), hideTimer: opts.hideTimer != null ? opts.hideTimer : s.timer.hideMockTimer, fullscreen: !!opts.fullscreen });
   };
 
   /** Retake only the missed (and blank) questions from an attempt that are still in the bank. */
@@ -144,7 +146,7 @@
   function savedList(kinds) {
     const list = (App.settings().savedConfigs || []).filter(c => kinds.includes(c.kind));
     if (!list.length) return '<p class="small mute">Nothing saved yet.</p>';
-    return `<ul class="weak">${list.map(c => `<li><div><b>${esc(c.name)}</b><div class="small mute">${esc(config.isMock(c.kind) ? mockTitle(c.kind, config.mockTopic(c.kind, c.cfg)) : KIND[c.kind] || c.kind)}${c.kind === 'drill' ? ` · ${c.cfg.count} questions · ${esc(c.cfg.order)}-first` : ''}</div></div><button class="btn sm solid" data-runcfg="${esc(c.id)}">Start</button><button class="btn sm ghost" data-delcfg="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">Delete</button></li>`).join('')}</ul>`;
+    return `<ul class="weak">${list.map(c => `<li><div><b>${esc(c.name)}</b><div class="small mute">${esc(config.isMock(c.kind) ? mockTitle(c.kind, config.mockTopic(c.kind, c.cfg), c.cfg.examDay) + (c.cfg.examDay && c.kind !== 'full' ? ' · exam-day screen' : '') : KIND[c.kind] || c.kind)}${c.kind === 'drill' ? ` · ${c.cfg.count} questions · ${esc(c.cfg.order)}-first` : ''}</div></div><button class="btn sm solid" data-runcfg="${esc(c.id)}">Start</button><button class="btn sm ghost" data-delcfg="${esc(c.id)}" aria-label="Delete ${esc(c.name)}">Delete</button></li>`).join('')}</ul>`;
   }
   function savedHandlers(view) {
     view.addEventListener('click', async e => {
@@ -266,10 +268,15 @@
         <form class="sheet" id="mockForm">
           <fieldset><legend>Subject mock</legend><div class="sjs">${subs.map(row).join('')}</div></fieldset>
           <fieldset><legend>Length</legend>${seg('len', [['short', len('subject')], ['long', len('subjectLong')]], 'short')}</fieldset>
+          <fieldset><legend>Screen</legend>${seg('screen', [['practice', 'Practice'], ['exam', 'Exam day']], 'practice')}
+            <p class="note">Exam day is the plain screen of the exam: no topic, pace, confidence or shortcut keys; with a highlighter and a question list.</p></fieldset>
           <p class="note" id="mockNote"></p>
           <div class="acts"><button type="submit" class="go" data-begin>Begin</button><button type="button" class="btn ghost" data-savesub>Save this setup</button></div>
         </form>
         <div>
+          <section class="sheet" data-card="examday"><h3>Exam day</h3><p>The whole exam as you will sit it: a short introduction, 90 questions in 2:15, an optional 30-minute break, then 90 more. A plain screen with a clock and the exam’s tools, and no hints.</p>
+            ${allActive ? '' : '<p class="note warn">Unlocks when all ten topics are switched on in Settings. Until then, a subject mock can use the same screen.</p>'}
+            <div class="acts"><button class="btn solid" data-examday ${allActive ? '' : 'disabled'}>Begin exam day</button></div></section>
           <section class="sheet"><h3>Full mock</h3><p class="big num">${M.full.n}<span> q</span></p><p>Two sessions of ${M.full.perSession}, ${M.full.minutesPerSession} minutes each, topic mix by exam weights, optional break. As in the exam, session 1 is Ethics, Quant, Economics, FSA and Corporate Finance; session 2 is the other five.</p>
             ${allActive ? '' : '<p class="note warn">Unlocks when all ten topics are switched on in Settings.</p>'}
             <div class="acts"><button class="btn solid" data-mock="full" ${allActive ? '' : 'disabled'}>Begin full mock</button><button class="btn sm ghost" data-savemock="full" ${allActive ? '' : 'disabled'}>Save setup</button></div></section>
@@ -277,7 +284,7 @@
             ${chk('hide', '1', 'Start with the timer hidden', s.timer.hideMockTimer)}
             ${chk('fs', '1', 'Full screen while the mock runs', true)}
             ${chk('brk', '1', 'Break screen between full-mock sessions', true)}</div>
-            <p class="note">Keys: A/B/C answer, Shift+A/B/C strike an option out (or right-click it), F flag, ← → move, 1/2/3 confidence. F11 toggles full screen; Esc does not end a mock.</p></section>
+            <p class="note">Exam day always shows its clock and its break. Keys on the practice screen: A/B/C answer, Shift+A/B/C strike an option out (or right-click it), F flag, ← → move, 1/2/3 confidence. F11 toggles full screen; Esc does not end a mock.</p></section>
           <section class="sheet"><h3>Saved mock setups</h3>${savedList(Object.keys(M))}</section>
         </div>
       </div>
@@ -285,6 +292,7 @@
     const form = view.querySelector('#mockForm'), on = n => !!view.querySelector(`input[name=${n}]:checked`);
     const opts = () => ({ hideTimer: on('hide'), fullscreen: on('fs'), breakOn: on('brk') });
     const chosen = () => { const topic = val(form, 'topic'); return topic ? { topic, kind: config.subjectMock(topic, val(form, 'len') === 'long') } : null; };
+    const subOpts = topic => Object.assign(opts(), { topic }, val(form, 'screen') === 'exam' ? { examDay: true } : {});
     const sync = () => {
       const c = chosen(), note = form.querySelector('#mockNote'); form.querySelector('[data-begin]').disabled = form.querySelector('[data-savesub]').disabled = !c;
       if (!c) { note.textContent = 'Import some questions first; then every subject that has them can be picked here.'; note.classList.add('warn'); return; }
@@ -293,12 +301,13 @@
       note.classList.toggle('warn', got < m.n);
     };
     form.addEventListener('change', sync); sync();
-    form.addEventListener('submit', e => { e.preventDefault(); const c = chosen(); if (c) App.startMock(c.kind, Object.assign(opts(), { topic: c.topic })); });
+    form.addEventListener('submit', e => { e.preventDefault(); const c = chosen(); if (c) App.startMock(c.kind, subOpts(c.topic)); });
     view.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.mock) App.startMock(b.dataset.mock, opts());
+      if (b.hasAttribute('data-examday')) App.startMock('full', { examDay: true, fullscreen: on('fs') });
       if (b.dataset.savemock) saveConfig(b.dataset.savemock, opts(), KIND[b.dataset.savemock]);
-      if (b.hasAttribute('data-savesub')) { const c = chosen(); if (c) saveConfig(c.kind, Object.assign(opts(), { topic: c.topic }), mockTitle(c.kind, c.topic)); }
+      if (b.hasAttribute('data-savesub')) { const c = chosen(); if (c) saveConfig(c.kind, subOpts(c.topic), mockTitle(c.kind, c.topic)); }
       if (b.dataset.fill) App.go('import', { module: b.dataset.fill });
       if (b.dataset.view) App.go('results', { id: b.dataset.view });
       if (b.dataset.retake) { const a = App.data.attempts.find(x => x.id === b.dataset.retake); if (a) App.retakeMissed(a); }

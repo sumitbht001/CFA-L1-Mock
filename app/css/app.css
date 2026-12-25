@@ -692,6 +692,74 @@ body.exam .breakbox{background:none;border:0;box-shadow:none;-webkit-backdrop-fi
 body.exam .breakbox .c{font:800 80px/1 var(--sans);font-stretch:72%;letter-spacing:0}
 body.exam .misslist button{border:1.5px solid var(--form);background:var(--bg)}
 
+/* Exam-day mode: a plain screen of its own, always light, like a test centre's. */
+body.examday{color-scheme:light;overflow:hidden;--bg:#fff;--ink:#1b2530;--mute:#53616e;--lead:#1b2530;--rule:#cfd7de;--fill:#eef2f5;--form:#1f5c99;--pen:#1f5c99;--gline:#cfd7de;--glass3:#fff}
+.xd{position:relative;height:100vh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#fff;color:#1b2530;font-size:17px}
+.xd svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.xd-top{display:flex;align-items:center;gap:24px;min-height:64px;padding:8px 24px;background:#2b3a48;color:#fff}
+.xd-top b{display:block;font:650 17px/1.25 var(--sans)}
+.xd-top small{font-size:14.5px;color:#cbd6df}
+.xd-time{margin-left:auto;display:flex;align-items:baseline;gap:10px;font-size:14.5px;color:#cbd6df}
+.xd-time b{font-size:24px;color:#fff;min-width:88px;text-align:right}
+.xd-time.low b{color:#ffc9a8}
+.xd-btn{display:inline-flex;align-items:center;gap:9px;min-height:42px;padding:0 18px;border:1px solid #91a2b0;border-radius:6px;background:#fff;color:#1b2530;font:600 15.5px var(--sans);white-space:nowrap}
+.xd-btn:hover:not(:disabled){background:#eaf0f5}
+.xd-btn.sm{min-height:34px;padding:0 12px;font-size:14px}
+.xd-btn.pri{min-width:120px;justify-content:center;background:#1f5c99;border-color:#1f5c99;color:#fff}
+.xd-btn.pri:hover:not(:disabled){background:#184b7e}
+.xd-top .xd-btn{background:transparent;color:#fff}
+.xd-top .xd-btn:hover{background:#3b4d5e}
+.xd-top .xd-btn:focus-visible{outline-color:#fff}
+.xd-body{overflow:auto;padding:30px max(5vw,28px) 40px}
+.xd-q{max-width:920px;margin:0 auto}
+.xd-qh{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:12px;margin-bottom:22px;border-bottom:1px solid #cfd7de}
+.xd h2{font:650 20px/1.3 var(--sans);letter-spacing:0;margin:0}
+.xd-stem{font:18px/1.65 var(--sans);margin:0 0 24px;white-space:pre-wrap}
+.xd-opt{position:relative;display:flex;gap:12px;align-items:flex-start;padding:13px 16px;margin-bottom:10px;border:1px solid #c0cbd4;border-radius:6px;cursor:pointer;line-height:1.55}
+.xd-opt:hover{border-color:#7f93a4}
+.xd-opt input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.xd-opt .dot{flex:none;width:20px;height:20px;margin-top:3px;border:2px solid #5c6e7d;border-radius:50%;background:#fff}
+.xd-opt .lt{font-weight:650}
+.xd-opt .ot{flex:1;white-space:pre-wrap}
+.xd-opt.on{background:#d9e6f3;border-color:#1f5c99}
+.xd-opt.on .dot{border-color:#1f5c99;background:radial-gradient(circle,#1f5c99 0 5px,#fff 5.6px)}
+.xd-opt.struck .ot,.xd-opt.struck .lt{text-decoration:line-through;color:#6b7985}
+.xd-opt:has(input:focus-visible){outline:3px solid #1f5c99;outline-offset:2px}
+.xd mark{background:#ffe27a;color:inherit}
+.xd-flag[aria-pressed=true]{background:#fff1cf;border-color:#a86a00;color:#6e4500}
+.xd-flag[aria-pressed=true] svg{fill:#e8a317}
+.xd-foot{display:flex;align-items:center;gap:12px;padding:12px 24px;border-top:1px solid #cfd7de;background:#f2f5f7}
+.xd-foot .sp{flex:1}
+.xd-list{position:absolute;left:24px;bottom:78px;z-index:10;width:min(660px,calc(100vw - 48px));max-height:calc(100vh - 180px);overflow:auto;padding:16px 18px 18px;border:1px solid #91a2b0;border-radius:8px;background:#fff;box-shadow:0 14px 44px rgba(20,34,48,.28)}
+.xd-lh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.xd-filt{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.xd-filt button{min-height:36px;padding:0 13px;border:1px solid #c0cbd4;border-radius:6px;background:#fff;font:600 14px var(--sans);color:#1b2530}
+.xd-filt button[aria-pressed=true]{background:#2b3a48;border-color:#2b3a48;color:#fff}
+.xd-nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px}
+.xd-nums button{position:relative;min-height:40px;border:1px solid #91a2b0;border-radius:5px;background:#fff;color:#1b2530;font:600 14.5px var(--sans);font-variant-numeric:tabular-nums}
+.xd-nums button.ans{background:#c9d6e2}
+.xd-nums button.cur{outline:3px solid #1f5c99;outline-offset:1px}
+.xd-nums button.flag::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 14px 14px 0;border-color:transparent #d98e04 transparent transparent}
+.xd-none{margin:0;color:#53616e}
+.xd-intro h2{font-size:26px;margin-bottom:10px}
+.xd-intro h3{font-size:17px;margin:6px 0 10px}
+.xd-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:20px 44px;margin:20px 0}
+.xd-steps{list-style:none;margin:0;padding:0}
+.xd-steps li{display:grid;gap:1px;padding:9px 0;border-top:1px solid #d9e0e6}
+.xd-steps span{font-size:15px;color:#53616e}
+.xd-tools{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 18px;margin:0}
+.xd-tools dt,.xd-tools dd{margin:0;padding:9px 0;border-top:1px solid #d9e0e6;font-size:15.5px}
+.xd-tools dt{font-weight:650}
+.xd-pledge{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid #c0cbd4;border-radius:6px;background:#f2f5f7;cursor:pointer}
+.xd-pledge input{flex:none;width:19px;height:19px;margin:3px 0 0;accent-color:#1f5c99}
+.xd-break{text-align:center;padding-top:12vh}
+.xd-break h2{font-size:26px}
+.xd-big{font:700 76px/1.1 var(--sans);margin:18px 0}
+body.examday dialog{border-radius:10px;box-shadow:0 20px 60px rgba(20,34,48,.35);-webkit-backdrop-filter:none;backdrop-filter:none}
+body.examday .btn.solid{background:#1f5c99;border-color:#1f5c99;color:#fff}
+body.examday .btn{border-radius:6px}
+body.examday dialog::backdrop{background:rgba(27,37,48,.5);-webkit-backdrop-filter:none;backdrop-filter:none}
+
 /* Wider breakpoints now that the sidebar takes 248 px */
 @media(max-width:1420px){.fx-body,.fx-rgrid{grid-template-columns:minmax(0,1fr)}.fx-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.spark{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1240px){.cols.dash{grid-template-columns:minmax(0,1fr)}.stack{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}.hero h2{font-size:34px}}
