@@ -24,6 +24,11 @@
   function moduleTable(rows) {
     return `<table class="wt"><thead><tr><th>Module</th><th class="r">In this mock</th><th class="r">In bank</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(App.moduleLabel(r.module))}</td><td class="r">${r.got}</td><td class="r ${r.have ? '' : 'warn-t'}">${r.have}</td></tr>`).join('')}</tbody></table>`;
   }
+  /** For the full mock: how many questions each session has, and on which subjects. */
+  function sessionLines(sessions) {
+    const subs = config.subjects(App.settings()), name = c => (subs.find(t => t.code === c) || { name: c }).name;
+    return sessions.map((qs, i) => `<p class="small" data-sess="${i + 1}"><b>Session ${i + 1}: ${qs.length} question${qs.length === 1 ? '' : 's'}.</b> ${config.EXAM_SESSIONS[i].map(c => `${esc(name(c))} ${qs.filter(q => q.topic === c).length}`).join(', ')}.</p>`).join('');
+  }
   /** "Economics mock", "Long Economics mock"; Quant and the full mock keep their own names. */
   function mockTitle(kind, topic) {
     if (config.MOCKS[kind].topic || kind === 'full') return KIND[kind];
@@ -94,6 +99,7 @@
     const empty = byModule ? r.modules.filter(m => !m.have).length : 0;
     const body = `${short ? `<p class="warn-t"><b>Short by ${r.wanted - got} question${r.wanted - got === 1 ? '' : 's'}.</b> ${byModule ? `Your bank has ${got} ${esc(subject.name)} question${got === 1 ? '' : 's'} in the modules you have studied.` : 'The chapters marked below do not have enough unused questions.'} Start with ${got} (time scales to ${config.PACE_SEC} seconds a question), or add more first.</p>` : `<p>${esc(mins)}. Unseen questions first, then the ones you saw longest ago. No repeats.</p>`}
       ${empty ? `<p>${empty} of these ${r.modules.length} modules ${empty === 1 ? 'has' : 'have'} no questions yet, so this mock cannot test ${empty === 1 ? 'it' : 'them'}.</p>` : ''}
+      ${kind === 'full' ? sessionLines(r.sessions) : ''}
       ${table}
       <p class="note">Exam conditions: one question per screen, no explanations until the end. Unanswered questions score zero and there is no penalty for guessing.</p>`;
     const buttons = [{ label: 'Cancel', value: 'cancel', cls: 'ghost' }];
@@ -104,9 +110,8 @@
     if (v !== 'start') return;
     let parts;
     if (kind === 'full') {
-      const a = r.sessions[0].length, b = r.sessions[1].length;
-      parts = [{ from: 0, to: a, totalMs: Math.round(a * perQ) }];
-      if (b) parts.push({ from: a, to: a + b, totalMs: Math.round(b * perQ) });
+      let from = 0; parts = [];
+      for (const { length } of r.sessions) if (length) { parts.push({ from, to: from + length, totalMs: Math.round(length * perQ) }); from += length; }
     } else parts = [{ from: 0, to: got, totalMs: Math.round(got * perQ) }];
     App.newSession({ kind, title, view: 'exam', reveal: 'end', timed: true, parts, questions: r.items, config: { kind, topic: topic || undefined, breakOn: opts.breakOn !== false, fullscreen: !!opts.fullscreen }, hideTimer: opts.hideTimer != null ? opts.hideTimer : s.timer.hideMockTimer, fullscreen: !!opts.fullscreen });
   };
@@ -265,7 +270,7 @@
           <div class="acts"><button type="submit" class="go" data-begin>Begin</button><button type="button" class="btn ghost" data-savesub>Save this setup</button></div>
         </form>
         <div>
-          <section class="sheet"><h3>Full mock</h3><p class="big num">${M.full.n}<span> q</span></p><p>Two sessions of ${M.full.perSession}, ${M.full.minutesPerSession} minutes each, topic mix by exam weights, optional break.</p>
+          <section class="sheet"><h3>Full mock</h3><p class="big num">${M.full.n}<span> q</span></p><p>Two sessions of ${M.full.perSession}, ${M.full.minutesPerSession} minutes each, topic mix by exam weights, optional break. As in the exam, session 1 is Ethics, Quant, Economics, FSA and Corporate Finance; session 2 is the other five.</p>
             ${allActive ? '' : '<p class="note warn">Unlocks when all ten topics are switched on in Settings.</p>'}
             <div class="acts"><button class="btn solid" data-mock="full" ${allActive ? '' : 'disabled'}>Begin full mock</button><button class="btn sm ghost" data-savemock="full" ${allActive ? '' : 'disabled'}>Save setup</button></div></section>
           <section class="sheet"><h3>Options</h3><div class="stackrow">

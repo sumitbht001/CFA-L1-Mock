@@ -62,7 +62,8 @@
     const res = new Map(); buckets.forEach(b => res.set(b.key, 0));
     if (total <= 0 || !buckets.length) return res;
     if (total < buckets.length) { buckets.slice().sort((a, b) => b.weight - a.weight).slice(0, total).forEach(b => res.set(b.key, 1)); return res; }
-    const W = buckets.reduce((a, b) => a + b.weight, 0) || 1;
+    if (!buckets.some(b => b.weight > 0)) buckets = buckets.map(b => ({ key: b.key, weight: 1 }));   // no weights at all: equal parts
+    const W = buckets.reduce((a, b) => a + b.weight, 0);
     const rows = buckets.map(b => { const quota = total * b.weight / W; return { key: b.key, quota, n: Math.max(1, Math.floor(quota)), frac: quota - Math.floor(quota) }; });
     let sum = rows.reduce((a, r) => a + r.n, 0);
     rows.slice().sort((a, b) => b.frac - a.frac || b.quota - a.quota).forEach(r => { if (sum < total) { r.n++; sum++; } });
@@ -122,20 +123,26 @@
     return { items: util.shuffle(items, rand), alloc: rows, modules, shortfall, wanted: o.n };
   }
 
-  /** Full mock: 180 questions by topic weight (range midpoints, normalised), split into two sessions of 90. */
+  /**
+   * Full mock: two sessions of 90, each on its own five topics as in the exam. A session's 90 are shared out by topic weight
+   * (range midpoints) among those five only, so no topic crosses the break. A session short of questions stays short.
+   */
   function assembleFull(o) {
     const rand = o.rand || Math.random, used = new Set(), M = config.MOCKS.full;
-    const topics = o.settings.topics, shares = config.topicShares(topics);
-    const tAlloc = allocate(M.n, topics.map(t => ({ key: t.code, weight: shares[t.code] })));
-    const rows = [], byTopic = [];
-    for (const t of topics) {
-      const chs = studiedChapters(o.settings, t.code), want = tAlloc.get(t.code);
-      if (!chs.length) { rows.push({ chapter: t.code, name: t.name, topic: t.code, want, got: 0, have: 0 }); continue; }
-      const r = fillChapters(chs, want, o.questions, o.stats, rand, used);
-      rows.push(...r.rows); byTopic.push(util.shuffle(r.items, rand));
-    }
-    const all = [].concat(...byTopic);
-    return { sessions: [all.slice(0, M.perSession), all.slice(M.perSession)], items: all, alloc: rows, topicAlloc: tAlloc, shortfall: rows.filter(r => r.got < r.want), wanted: M.n };
+    const tAlloc = new Map(), rows = [];
+    const sessions = config.EXAM_SESSIONS.map(codes => {
+      const topics = codes.map(c => o.settings.topics.find(t => t.code === c)).filter(Boolean), items = [];
+      const alloc = allocate(M.perSession, topics.map(t => ({ key: t.code, weight: Number(t.lo) + Number(t.hi) })));
+      for (const t of topics) {
+        const chs = studiedChapters(o.settings, t.code), want = alloc.get(t.code);
+        tAlloc.set(t.code, want);
+        if (!chs.length) { rows.push({ chapter: t.code, name: t.name, topic: t.code, want, got: 0, have: 0 }); continue; }
+        const r = fillChapters(chs, want, o.questions, o.stats, rand, used);
+        rows.push(...r.rows); items.push(...util.shuffle(r.items, rand));
+      }
+      return items;
+    });
+    return { sessions, items: [].concat(...sessions), alloc: rows, topicAlloc: tAlloc, shortfall: rows.filter(r => r.got < r.want), wanted: M.n };
   }
 
   return { byPriority, byWeakness, moduleAccuracy, eligible, spreadPick, allocate, pickDrill, studiedChapters, assembleMock, assembleFull };

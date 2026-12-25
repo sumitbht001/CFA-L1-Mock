@@ -21,6 +21,8 @@
     { code: 'PM', name: 'Portfolio Management', lo: 8, hi: 12, active: false }
   ];
   const WEIGHTS_VERIFIED = false;
+  // Which topics each half of the exam covers, in exam order: the "Session" column of CFA Institute's 2027 topic weight table.
+  const EXAM_SESSIONS = [['ETH', 'QM', 'ECO', 'FSA', 'CF'], ['EQ', 'FI', 'DER', 'ALT', 'PM']];
   // Ranges that shipped wrong before weightsVersion 2 (these are the 2026 ones). Stored settings still holding them are corrected once.
   const WEIGHTS_VERSION = 2, OLD_WEIGHTS = { DER: [5, 8], ALT: [7, 10] };
 
@@ -288,10 +290,19 @@
   function topicShares(topics, onlyActive) {
     const list = topics.filter(t => !onlyActive || t.active);
     const mids = list.map(t => (Number(t.lo) + Number(t.hi)) / 2);
-    const sum = mids.reduce((a, b) => a + b, 0) || 1;
+    if (!mids.some(x => x > 0)) mids.fill(1);   // no weights at all: equal parts, as the mock does
+    const sum = mids.reduce((a, b) => a + b, 0);
     const out = {}; list.forEach((t, i) => { out[t.code] = mids[i] / sum; });
     return out;
   }
 
-  return { TOPICS, TREE, WEIGHTS_VERIFIED, PACE_SEC, EXAM_QUESTIONS, MOCKS, isMock, subjectMock, mockTopic, PRACTICE_TARGET, LEITNER_DAYS, DIFFS, WHY, DEFAULT_SETTINGS, TREE_VERSION, withDefaults, chapters, modules, subjects, moduleIndex, chapterOf, topicCode, suggestName, planModules, looksNew, keepStudied, studiedSet, topicShares };
+  /** Full-mock shares (0..1): each session is half of the exam, split over its own topics by range midpoint. */
+  function mockShares(topics) {
+    return Object.assign({}, ...EXAM_SESSIONS.map(codes => {
+      const sh = topicShares(topics.filter(t => codes.includes(t.code)));
+      return Object.fromEntries(Object.entries(sh).map(([code, x]) => [code, x / EXAM_SESSIONS.length]));
+    }));
+  }
+
+  return { TOPICS, EXAM_SESSIONS, TREE, WEIGHTS_VERIFIED, PACE_SEC, EXAM_QUESTIONS, MOCKS, isMock, subjectMock, mockTopic, PRACTICE_TARGET, LEITNER_DAYS, DIFFS, WHY, DEFAULT_SETTINGS, TREE_VERSION, withDefaults, chapters, modules, subjects, moduleIndex, chapterOf, topicCode, suggestName, planModules, looksNew, keepStudied, studiedSet, topicShares, mockShares };
 });

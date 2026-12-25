@@ -120,7 +120,7 @@ Keep the `appId` (`com.cfal1mock.app`) and the product name the same. Changing e
 
 ## Everyday changes without code
 
-- **Topics:** Settings → Topics and exam weights. Every topic always shows on Home and in Drill. Quick drills and the full mock use the active ones; importing questions for a topic makes it active. You can also edit each weight range.
+- **Topics:** Settings → Topics and exam weights. Every topic always shows on Home and in Drill. Quick drills use the active ones; importing questions for a topic makes it active. The full mock needs all ten active, and follows the exam's two halves: Ethics to Corporate Finance in session 1, Equities to Portfolio Management in session 2. You can also edit each weight range.
 - **Chapters and modules:** Settings → Module tree. Renaming a module code retags its questions.
 - **Questions:** Import tab (paste JSON Lines). Use "Ask Claude for more" to get a ready-made prompt.
 

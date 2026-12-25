@@ -226,6 +226,27 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   await win.waitForSelector('.score');
   check('full mock: both sessions scored together', await win.evaluate(() => App.data.attempts[0].kind === 'full' && App.data.attempts[0].items.length === 6 && App.data.attempts[0].items.filter(i => i.ans).length === 2));
 
+  // a whole full mock from the start screen: which subjects land in which session (invented questions, held in memory only)
+  await win.evaluate(() => {
+    const keep = window.__keep = { qs: App.data.questions, topics: App.settings().topics.map(t => t.active) };
+    App.settings().topics.forEach(t => { t.active = true; });
+    App.data.questions = CFA.config.modules(App.settings().tree).flatMap(m => Array.from({ length: 12 }, (_, i) => ({ id: 'full-' + m.code + '-' + i, topic: m.topic, module: m.code, diff: 'exam', q: m.code + ' question ' + i, A: 'one', B: 'two', C: 'three', ans: 'A', why: 'because' })));
+    App.go('mocks');
+  });
+  await shot(win, '12b-full-mock-card', true);
+  await win.click('[data-mock=full]'); await win.waitForSelector('#dlg[open]');
+  const fullText = await win.evaluate(() => [...document.querySelectorAll('#dlg [data-sess]')].map(p => p.textContent).join(' | '));
+  check('full mock: the start screen lists each session with its own five subjects', /^Session 1: 90 questions\. Ethical[^|]* 22, Quant[^|]* 21, Eco[^|]* 13, Fin[^|]* 21, Corp[^|]* 13\. \| Session 2: 90 questions\. Equit[^|]* 23, Fixed[^|]* 23, Deriv[^|]* 13, Alt[^|]* 13, Port[^|]* 18\.$/.test(fullText), fullText);
+  await shot(win, '12c-full-mock-start');
+  await dlg(win, 'start'); await win.waitForSelector('.exam-wrap');
+  const halves = await win.evaluate(() => { const s = App.data.session; return s.parts.map(p => [p.to - p.from, p.totalMs / 60000, [...new Set(s.items.slice(p.from, p.to).map(i => i.q.topic))].join()].join(':')).join(' '); });
+  check('full mock: 90 questions and 135 minutes a session, and no subject in both', halves === '90:135:ETH,QM,ECO,FSA,CF 90:135:EQ,FI,DER,ALT,PM', halves);
+  // no questions at all for session 1: one session, not an empty first one
+  await win.evaluate(async () => { await App.clearSession(); App.data.questions = App.data.questions.filter(q => ['EQ', 'FI', 'DER', 'ALT', 'PM'].includes(q.topic)); App.go('mocks'); });
+  await win.click('[data-mock=full]'); await win.waitForSelector('#dlg[open]'); await dlg(win, 'start'); await win.waitForSelector('.exam-wrap');
+  check('full mock: with nothing for session 1 it runs session 2 alone', await win.evaluate(() => { const s = App.data.session; return s.parts.length === 1 && s.parts[0].to === 90 && s.items[0].q.topic === 'EQ' && /Question 1 of 90/.test(document.querySelector('.xbar').textContent); }));
+  await win.evaluate(async () => { await App.clearSession(); App.data.questions = window.__keep.qs; App.settings().topics.forEach((t, i) => { t.active = window.__keep.topics[i]; }); delete window.__keep; window.api.setFullScreen(false); App.go('mocks'); });
+
   // ---------------------------------------------------------------- 8. module tree: rename retags questions
   await win.click('.tabs button[data-route=settings]');
   check('settings: topic weights and module tree start folded', await win.evaluate(() => !document.querySelector('#topicsBox').open && !document.querySelector('#treeBox').open));

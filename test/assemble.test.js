@@ -95,17 +95,38 @@ test('chapter mix spreads across the chapter\'s modules; difficulty filter appli
   assert.equal(w.shortfall, 38);
 });
 
-test('full mock: 180 questions by topic weight in two sessions of 90', () => {
-  const tree = config.TREE, s = settings({ topics: config.TOPICS.map(t => Object.assign({}, t, { active: true })) });
-  const r = A.assembleFull({ questions: bank(30, tree), stats: [], settings: s, rand: util.rng(9) });
-  assert.equal(r.items.length, 180);
-  assert.equal(new Set(r.items.map(q => q.id)).size, 180);
-  assert.equal(r.sessions[0].length, 90);
-  assert.equal(r.sessions[1].length, 90);
-  const shares = config.topicShares(s.topics);
-  for (const t of s.topics) {
-    const n = r.items.filter(q => q.topic === t.code).length;
-    assert.ok(Math.abs(n - 180 * shares[t.code]) <= 1, `${t.code}: ${n} vs ${(180 * shares[t.code]).toFixed(1)}`);
+const allOn = () => settings({ topics: config.TOPICS.map(t => Object.assign({}, t, { active: true })) });
+const perTopic = qs => { const n = {}; qs.forEach(q => { n[q.topic] = (n[q.topic] || 0) + 1; }); return n; };
+
+test('full mock: two sessions of 90, each on its own five topics as in the exam', () => {
+  const s = allOn(), r = A.assembleFull({ questions: bank(30), stats: [], settings: s, rand: util.rng(9) });
+  assert.equal(new Set(r.items.map(q => q.id)).size, 180, 'no repeats');
+  assert.deepEqual(r.items, [...r.sessions[0], ...r.sessions[1]], 'session 1 comes first');
+  assert.equal(r.shortfall.length, 0);
+  assert.deepEqual(perTopic(r.sessions[0]), { ETH: 22, QM: 21, ECO: 13, FSA: 21, CF: 13 });
+  assert.deepEqual(perTopic(r.sessions[1]), { EQ: 23, FI: 23, DER: 13, ALT: 13, PM: 18 });
+  for (const t of s.topics) { const p = r.topicAlloc.get(t.code) / 180 * 100; assert.ok(p >= t.lo && p <= t.hi, `${t.code}: ${p.toFixed(1)}% is outside ${t.lo}-${t.hi}%`); }
+});
+
+test('full mock: a session short of questions stays short and takes nothing from the other', () => {
+  const s = allOn(), run = keep => A.assembleFull({ questions: bank(30).filter(keep), stats: [], settings: s, rand: util.rng(9) });
+  const eth = run(q => q.topic !== 'ETH' || q.id.endsWith('-0'));       // 10 Ethics questions
+  assert.deepEqual(eth.sessions.map(x => x.length), [78, 90]);
+  assert.ok(!perTopic(eth.sessions[0]).EQ);
+  const eq = run(q => q.topic !== 'EQ' || q.id.endsWith('-0'));         // 12 Equity questions
+  assert.deepEqual(eq.sessions.map(x => x.length), [90, 79]);
+  assert.ok(!perTopic(eq.sessions[1]).CF);
+  assert.deepEqual(run(q => !config.EXAM_SESSIONS[0].includes(q.topic)).sessions.map(x => x.length), [0, 90]);
+});
+
+test('full mock: stays 90 and 90 whatever weights someone sets', () => {
+  const rand = util.rng(11), qs = bank(90);
+  for (let i = 0; i < 40; i++) {
+    const s = allOn(); s.topics.forEach(t => { t.lo = Math.floor(rand() * 20); t.hi = t.lo + Math.floor(rand() * 10); });
+    if (i === 0) s.topics.forEach(t => { t.lo = t.hi = 0; });
+    if (i % 2) s.topics.reverse();
+    const r = A.assembleFull({ questions: qs, stats: [], settings: s, rand });
+    r.sessions.forEach((x, k) => { const w = config.EXAM_SESSIONS[k].reduce((a, c) => a + r.topicAlloc.get(c), 0); assert.equal(w, 90); assert.ok(x.every(q => config.EXAM_SESSIONS[k].includes(q.topic))); });
   }
 });
 

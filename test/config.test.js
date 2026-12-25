@@ -70,6 +70,14 @@ test('subjects: all ten, in exam order, with short names, whether or not they ar
   assert.equal(more.length, 11); assert.equal(more[10].modules[0].code, 'X1.1'); assert.deepEqual(more[8].modules, []);
 });
 
+test('exam sessions: every topic is in one half, and mock shares give each half 50%', () => {
+  assert.deepEqual(config.EXAM_SESSIONS.flat().sort(), config.TOPICS.map(t => t.code).sort());
+  const sh = config.mockShares(config.TOPICS);
+  for (const codes of config.EXAM_SESSIONS) assert.ok(Math.abs(codes.reduce((a, c) => a + sh[c], 0) - 0.5) < 1e-9);
+  assert.equal(sh.PM, 0.1);
+  assert.equal(config.mockShares(config.TOPICS.map(t => Object.assign({}, t, { lo: 0, hi: 0 }))).ETH, 0.1, 'no weights: equal parts');
+});
+
 test('mocks: Quant keeps its own kinds, every other subject shares two, and each finished mock knows its subject', () => {
   assert.deepEqual([config.subjectMock('QM', false), config.subjectMock('QM', true), config.subjectMock('PM', false), config.subjectMock('PM', true)], ['quant', 'long', 'subject', 'subjectLong']);
   assert.equal(config.mockTopic('quant', { kind: 'quant' }), 'QM');           // attempts from before 1.6 carry no topic

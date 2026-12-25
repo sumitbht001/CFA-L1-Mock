@@ -45,7 +45,7 @@
         <table class="wt" id="wt"><thead><tr><th>Active</th><th>Code</th><th>Topic</th><th class="r">Low %</th><th class="r">High %</th><th class="r">Mock share</th><th>Chapters</th></tr></thead><tbody>
         ${s.topics.map((t, i) => `<tr data-t="${i}"><td><label class="chk"><input type="checkbox" data-active ${t.active ? 'checked' : ''} aria-label="${esc(t.name)} active"><span class="box">✓</span></label></td><td><b>${esc(t.code)}</b></td><td>${esc(t.name)}</td><td class="r"><input type="number" data-lo min="0" max="100" step="0.5" value="${t.lo}" aria-label="${esc(t.code)} low"></td><td class="r"><input type="number" data-hi min="0" max="100" step="0.5" value="${t.hi}" aria-label="${esc(t.code)} high"></td><td class="r" data-share></td><td class="small mute">${s.tree.filter(c => c.topic === t.code).length || 'none yet'}</td></tr>`).join('')}</tbody></table>
         <div class="row">${App.ui.chk('wVerified', '1', 'I have checked these weights against CFA Institute', s.weightsVerified)}</div>
-        <p class="note">Mock share uses each range's midpoint, normalised to 100%. All ten subjects always show on Home and in Drill. Quick drills use the active ones, and importing questions for a subject makes it active. The full mock unlocks when all ten are active.</p>
+        <p class="note">Mock share is the part of the full mock each topic gets. Each session is half: the first five topics share session 1 and the other five share session 2, by the midpoint of their ranges. All ten subjects always show on Home and in Drill. Quick drills use the active ones, and importing questions for a subject makes it active. The full mock unlocks when all ten are active.</p>
         <div class="acts"><button class="btn solid" data-savetopics>Save topics</button><button class="btn ghost" data-resettopics>Restore default weights</button></div></details>
       <details class="sheet fold" id="treeBox"><summary><h3>Module tree</h3><span class="small mute">Chapters and modules for each topic</span></summary><p class="small">Rename, add, reorder or remove chapters and modules. Renaming a module code retags its questions. A module that still has questions cannot be removed.</p>
         <div id="treeEd"></div><div class="acts"><button class="btn solid" data-savetree>Save module tree</button><button class="btn ghost" data-undotree>Undo changes</button></div></details>`;
@@ -68,7 +68,7 @@
     // ---- topics
     const shares = () => {
       const rows = [...view.querySelectorAll('#wt tbody tr')], tops = rows.map(r => ({ code: s.topics[r.dataset.t].code, lo: Number(r.querySelector('[data-lo]').value) || 0, hi: Number(r.querySelector('[data-hi]').value) || 0 }));
-      const sh = config.topicShares(tops); rows.forEach((r, i) => { r.querySelector('[data-share]').textContent = (sh[tops[i].code] * 100).toFixed(1) + '%'; });
+      const sh = config.mockShares(tops); rows.forEach((r, i) => { r.querySelector('[data-share]').textContent = (sh[tops[i].code] * 100).toFixed(1) + '%'; });
     };
     $('#wt').addEventListener('input', shares); shares();
 
