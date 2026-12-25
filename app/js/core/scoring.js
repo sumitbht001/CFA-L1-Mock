@@ -56,18 +56,59 @@
     return out;
   }
 
-  /** Practice readiness: accuracy on timed questions only, weighted by topic exam weight across topics with data. */
-  function readiness(attempts, settings) {
-    const byTopic = new Map(); let n = 0;
-    for (const a of attempts) {
-      if (!a.timed || !a.finished) continue;
-      for (const it of a.items) { const t = chapterFor(settings.tree, it.q.module).topic; const r = byTopic.get(t) || { right: 0, total: 0 }; r.total++; if (it.ans === it.q.ans) r.right++; byTopic.set(t, r); n++; }
+  /**
+   * Practice readiness: the range a 180-question exam made of questions like yours would probably score in, today.
+   *
+   * What counts: the first time a question is ever met, and only if that was in a timed mock at least half answered. A blank
+   * there is wrong, as in the exam. Retakes, drills and questions met before prove memory, not readiness, so they are left out
+   * (o.skip: ids to leave out as well, such as questions reported for a wrong key). Older answers fade: half the weight every
+   * READY.halfLifeDays.
+   *
+   * The range has room for the luck of the sample and of the day (8 in 10 such exams). A subject with too few answers counts as
+   * guessing (one in three) at the low end and as good as the rest at the high end. No range until there is READY.minAnswers
+   * and subjects worth READY.minShare of the exam.
+   *
+   * state: 'none' (no range yet) | 'early' (too wide to judge) | 'not' | 'close' | 'on', against the practice target.
+   */
+  const READY = { halfLifeDays: 42, minPerTopic: 8, minAnswers: 60, minShare: 0.5, wide: 20, z: 1.2816, guess: 1 / 3 };
+  function readiness(attempts, settings, o) {
+    o = o || {};
+    const now = o.now || Date.now(), skip = o.skip || new Set(), tree = settings.tree, topicOf = new Map(config.modules(tree).map(m => [m.code, m.topic]));
+    const shares = config.topicShares(settings.topics), seen = new Set(), left = { retakes: 0, drills: 0, repeats: 0, unfinished: 0, reported: 0 };
+    const byTopic = {}; for (const t of settings.topics) byTopic[t.code] = { n: 0, right: 0, w: 0, wRight: 0, pct: null, enough: false };
+    let n = 0, lastAt = null, mocks = 0;
+    for (const a of (attempts || []).filter(x => x.finished).sort((x, y) => x.finished - y.finished)) {
+      const items = a.items || [], mock = config.isMock(a.kind) && a.timed, half = items.filter(it => it.ans).length * 2 >= items.length;
+      const w = Math.pow(0.5, Math.max(0, now - a.finished) / 86400000 / READY.halfLifeDays); let used = 0;
+      for (const it of items) {
+        const id = it.qid || (it.q && it.q.id), again = id != null && seen.has(id); if (id != null) seen.add(id);
+        const row = byTopic[topicOf.get(it.q.module) || it.q.topic];
+        if (!mock) { if (it.ans) left[a.kind === 'retake' ? 'retakes' : 'drills']++; continue; }
+        if (!half) { left.unfinished++; continue; }
+        if (again) { left.repeats++; continue; }
+        if (id != null && skip.has(id)) { left.reported++; continue; }
+        if (!row) continue;
+        const ok = it.ans === it.q.ans; row.n++; row.w += w; if (ok) { row.right++; row.wRight += w; } n++; used++;
+      }
+      if (used) { mocks++; lastAt = a.finished; }
     }
-    if (!n) return { pct: null, n: 0, byTopic: {} };
-    const shares = config.topicShares(settings.topics.filter(t => byTopic.has(t.code)));
-    let est = 0; const out = {};
-    for (const [t, r] of byTopic) { out[t] = { pct: util.pct(r.right, r.total), n: r.total }; est += (shares[t] || 0) * (r.right / r.total); }
-    return { pct: Math.round(est * 1000) / 10, n, byTopic: out };
+    let cov = 0, sum = 0, covered = 0;
+    for (const [t, r] of Object.entries(byTopic)) {
+      if (r.n) r.pct = util.pct(r.right, r.n);
+      r.enough = r.n >= READY.minPerTopic; if (!r.enough) continue;
+      covered++; cov += shares[t] || 0; sum += (shares[t] || 0) * (r.wRight / r.w);
+    }
+    const out = { state: 'none', lo: null, hi: null, mid: null, n, mocks, lastAt, covered, topics: settings.topics.length, share: cov, byTopic, left, need: READY };
+    if (n < READY.minAnswers || cov < READY.minShare) return out;
+    const mean = sum / cov; let varEst = 0, varDay = 0;
+    for (const [t, r] of Object.entries(byTopic)) {
+      const sh = shares[t] || 0, p = r.enough ? (r.wRight + 2 * mean) / (r.w + 2) : mean;      // pulled a little to the average, so 8 of 8 is not "certain"
+      varDay += sh * p * (1 - p) / config.EXAM_QUESTIONS; if (r.enough) varEst += sh * sh * p * (1 - p) / r.w;
+    }
+    const half = READY.z * Math.sqrt(varEst + varDay), pc = x => Math.round(Math.max(0, Math.min(1, x)) * 100), T = config.PRACTICE_TARGET;
+    out.lo = pc(sum + (1 - cov) * READY.guess - half); out.hi = pc(mean + half); out.mid = Math.round(mean * 1000) / 10;
+    out.state = out.lo >= T ? 'on' : out.hi < T ? 'not' : out.hi - out.lo > READY.wide ? 'early' : 'close';
+    return out;
   }
 
   /** Answered questions per local day across all attempts (by answer time). */

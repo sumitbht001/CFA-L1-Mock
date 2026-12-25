@@ -4,13 +4,46 @@
   const { util, config, scoring, formulas: fx } = window.CFA;
   const App = window.App, R = App.R, esc = util.esc;
 
+  // ---------------------------------------------------------------- readiness: the tile, and the page behind it that explains it
+  const READY_WORD = { early: 'Too early to judge', not: 'Not yet', close: 'Close', on: 'On track' };
+  const readyNow = () => scoring.readiness(App.data.attempts, App.settings(), { skip: new Set(App.data.questions.filter(q => q.reported).map(q => q.id)) });
+  function readyTile(r) {
+    const some = r.state !== 'none', subs = `${r.covered} of ${r.topics} subjects`;
+    return `<button type="button" class="tile" data-stat="ready" data-ready title="What your timed mocks say so far. Open it to see how it is worked out."><span class="k">Readiness</span><b class="num">${some ? `${r.lo}–${r.hi}<small>%</small>` : '–'}</b><span class="s">${some ? `${READY_WORD[r.state]} · ${subs}` : r.n ? `no range yet · ${subs} tested` : 'take a mock to get one'}</span></button>`;
+  }
+  async function readyDialog() {
+    const s = App.settings(), r = readyNow(), T = config.PRACTICE_TARGET, need = r.need, subs = config.subjects(s), thin = subs.filter(t => r.byTopic[t.code] && !r.byTopic[t.code].enough);
+    const many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, weeks = r.lastAt ? Math.floor((Date.now() - r.lastAt) / 604800000) : 0;
+    const say = {
+      none: `<b>No range yet.</b> It takes ${need.minAnswers} first-try answers in timed mocks, on subjects worth at least half the exam. So far: ${many(r.n, 'answer')}, ${many(r.covered, 'subject')} tested.`,
+      early: `<b>Too early to judge.</b> The range is wide because ${thin.length ? `${many(thin.length, 'subject')} ${thin.length === 1 ? 'has' : 'have'} hardly been tested` : 'there are few recent answers'}.`,
+      not: `<b>Not yet.</b> Even the top of the range is below the ${T}% practice target.`,
+      close: `<b>Close.</b> The ${T}% practice target is inside the range.`,
+      on: `<b>On track.</b> Even the bottom of the range reaches the ${T}% practice target.`
+    }[r.state];
+    const L = r.left, out = [[L.repeats, 'to questions you had met before'], [L.retakes, 'in retakes'], [L.drills, 'in drills and reviews'], [L.unfinished, 'in mocks left mostly blank'], [L.reported, 'to questions you reported']].filter(x => x[0]).map(([n, w]) => `${n} ${w}`);
+    const rows = subs.filter(t => r.byTopic[t.code]).map(t => { const x = r.byTopic[t.code]; const row = R.barRow({ code: t.code, name: t.name, pct: x.enough ? x.pct : null, correct: x.right, total: x.n }); return x.enough ? row : row.replace(`${x.right}/${x.n}`, x.n ? `${x.n} of ${need.minPerTopic}` : 'not tested'); }).join('');
+    const ready = new Set(App.data.questions.filter(q => !q.reported).map(q => q.topic)), next = thin.find(t => ready.has(t.code));
+    const v = await App.dialog({
+      title: 'Readiness', onOpen: d => App.applyWidths(d),
+      body: `<div class="ready">${r.state === 'none' ? '' : `<p class="big num">${r.lo}–${r.hi}<span>%</span></p>`}<p>${say}</p></div>
+        ${r.state === 'none' ? '' : `<p class="small">If you sat an exam today made of questions like yours, about 8 times in 10 the score would land in this range.${weeks >= 6 ? ` Your last mock was ${weeks} weeks ago, so the range is wider.` : ''}</p>`}
+        <h3>By subject</h3><div class="bars">${rows}</div>
+        <h3>What counts</h3><p class="small">Only the first time you meet a question, in a timed mock you answered at least half of. A blank counts as wrong, as in the exam. Newer answers count more: after six weeks an answer has half its weight. A subject needs ${need.minPerTopic} answers to be judged; until then it counts as guessing at the low end.</p>
+        <p class="small mute">${out.length ? `Left out: ${esc(out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : out[0])}.` : 'Nothing has been left out.'}</p>
+        <p class="note">This is not your chance of passing. CFA Institute does not publish the percentage needed to pass, and your questions may be easier or harder than the exam’s. ${T}% is a practice target.</p>`,
+      buttons: [{ label: 'Close', value: 'cancel', cls: 'ghost' }, { label: next ? `Mock ${next.name}` : 'Take a mock', value: 'mock', cls: 'solid' }]
+    });
+    if (v === 'mock') App.go('mocks', next ? { topic: next.code } : {});
+  }
+
   App.views.dashboard = function (view) {
     const s = App.settings(), tree = s.tree, today = util.dayKey();
     const subs = config.subjects(s), open = new Set(s.openSubjects || []);
     const studied = config.studiedSet(s), qs = App.data.questions, atts = App.data.attempts.filter(a => a.finished);
     const ms = scoring.moduleStats(qs, App.data.stats, tree);
     const days = scoring.perDay(atts), todayN = days.get(today) || 0, streak = scoring.streak(days, today);
-    const ready = scoring.readiness(atts, s), due = App.dueIds().length;
+    const due = App.dueIds().length;
     const left = util.daysBetween(today, s.examDate);
     const examTxt = new Date(util.parseDay(s.examDate)).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
     const sess = App.data.session;
@@ -111,7 +144,7 @@
         <div class="tile" data-stat="streak"><span class="k">Daily streak</span><b class="num">${streak}<small> day${streak === 1 ? '' : 's'}</small></b><span class="s">at least one question a day</span></div>
         ${lastMock ? `<button type="button" class="tile" data-stat="mock" data-view="${esc(lastMock.a.id)}"><span class="k">Last mock</span><b class="num">${Math.round(lastMock.sc.pct)}<small>%</small></b><span class="s">${esc(lastMock.a.title)} · ${esc(new Date(lastMock.a.created).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))}</span></button>`
           : `<button type="button" class="tile" data-stat="mock" data-go="mocks"><span class="k">Last mock</span><b class="num">–</b><span class="s">No mock yet. Pick a subject</span></button>`}
-        <button type="button" class="tile" data-stat="ready" data-go="mocks" title="Weighted accuracy on timed questions (mocks and timed drills). A practice estimate, not a pass prediction: CFA Institute publishes no fixed pass mark."><span class="k">Readiness</span><b class="num">${ready.pct == null ? '–' : ready.pct + '<small>%</small>'}</b><span class="s">${ready.n ? `practice estimate · ${ready.n} timed` : 'take a mock to get one'}</span></button>
+        ${readyTile(readyNow())}
       </div>
       <div class="cols dash">
         <section class="sheet"><div class="sh"><h3>Module heatmap</h3><span class="small mute">Your ten subjects. Open one to see and drill its modules.</span></div><div class="heat">${heat}</div>
@@ -142,7 +175,8 @@
       if (t.dataset.ins) {
         view.querySelectorAll('[data-ins]').forEach(b => b.setAttribute('aria-selected', String(b === t)));
         view.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== t.dataset.ins; });
-      } else if (t.dataset.fxgo) App.go('formulas', { mode: 'drill', pool: t.dataset.fxgo });
+      } else if (t.hasAttribute('data-ready')) readyDialog();
+      else if (t.dataset.fxgo) App.go('formulas', { mode: 'drill', pool: t.dataset.fxgo });
       else if (t.dataset.go) App.go(t.dataset.go);
       else if (t.dataset.view) App.go('results', { id: t.dataset.view });
       else if (t.dataset.drillsub) App.go('drill', { topic: t.dataset.drillsub });

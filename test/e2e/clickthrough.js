@@ -247,6 +247,31 @@ const dlg = async (win, value) => { await win.waitForSelector('#dlg[open]'); awa
   check('full mock: with nothing for session 1 it runs session 2 alone', await win.evaluate(() => { const s = App.data.session; return s.parts.length === 1 && s.parts[0].to === 90 && s.items[0].q.topic === 'EQ' && /Question 1 of 90/.test(document.querySelector('.xbar').textContent); }));
   await win.evaluate(async () => { await App.clearSession(); App.data.questions = window.__keep.qs; App.settings().topics.forEach((t, i) => { t.active = window.__keep.topics[i]; }); delete window.__keep; window.api.setFullScreen(false); App.go('mocks'); });
 
+  // ---------------------------------------------------------------- 7b. readiness: a range, and a page that explains it (invented results, in memory only)
+  await win.evaluate(() => App.go('dashboard'));
+  const tile0 = await win.textContent('.tile[data-stat=ready]');
+  await win.click('.tile[data-stat=ready]'); await win.waitForSelector('#dlg[open]');
+  check('readiness: no range from drills and unfinished mocks, and it says why', /–/.test(tile0) && !/%/.test(tile0) && /No range yet/.test(await win.textContent('#dlg')) && /Left out: .*drills and reviews/.test(await win.textContent('#dlg')), tile0.trim());
+  await shot(win, '12d-readiness-none');
+  await win.click('#dlg button[value=cancel]');
+  await win.evaluate(() => {
+    window.__atts = App.data.attempts; const s = App.settings(), n = { ETH: 22, QM: 21, ECO: 13, FSA: 21, CF: 13, EQ: 23, FI: 23, DER: 13, ALT: 13, PM: 18 }, right = { ETH: 17, QM: 17, ECO: 8, FSA: 13, CF: 10, EQ: 17, FI: 14, DER: 8, ALT: 9, PM: 14 };
+    const items = s.topics.flatMap(t => Array.from({ length: n[t.code] }, (_, i) => ({ qid: 'r-' + t.code + i, q: { module: CFA.config.modules(s.tree).find(m => m.topic === t.code).code, topic: t.code, ans: 'A' }, ans: i < right[t.code] ? 'A' : 'B', timeMs: 80000 })));
+    const at = Date.now() - 3 * 864e5, base = { kind: 'full', title: 'Full mock', created: at, finished: at, timed: true, items };
+    App.data.attempts = [Object.assign({}, base, { id: 'r2', kind: 'retake', finished: at + 1000, items: items.filter(i => i.ans === 'B').map(i => Object.assign({}, i, { ans: 'A' })) }), Object.assign({ id: 'r1' }, base)];
+    App.go('dashboard');
+  });
+  const tile1 = await win.textContent('.tile[data-stat=ready]');
+  check('readiness: a full mock gives a range, and retaking its misses does not move it', /64–77%/.test(tile1) && /Close/.test(tile1) && /10 of 10 subjects/.test(tile1), tile1.trim());
+  await shot(win, '12e-readiness-tile');
+  await win.click('.tile[data-stat=ready]'); await win.waitForSelector('#dlg[open]');
+  const why = await win.evaluate(() => ({ rows: document.querySelectorAll('#dlg .brow').length, bar: document.querySelector('#dlg .brow .fill').style.width, text: document.querySelector('#dlg').textContent }));
+  check('readiness: the page behind it lists the ten subjects and what was left out', why.rows === 10 && /^\d/.test(why.bar) && /Left out: 53 in retakes/.test(why.text) && /not your chance of passing/.test(why.text), why.rows + ' rows, ' + why.bar);
+  await shot(win, '12f-readiness-page');
+  await win.click('#dlg button[value=mock]');
+  check('readiness: its button goes to the mocks', (await route(win)) === 'mocks');
+  await win.evaluate(() => { App.data.attempts = window.__atts; delete window.__atts; App.go('mocks'); });
+
   // ---------------------------------------------------------------- 8. module tree: rename retags questions
   await win.click('.tabs button[data-route=settings]');
   check('settings: topic weights and module tree start folded', await win.evaluate(() => !document.querySelector('#topicsBox').open && !document.querySelector('#treeBox').open));

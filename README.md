@@ -132,6 +132,6 @@ Keep the `appId` (`com.cfal1mock.app`) and the product name the same. Changing e
 ## Notes
 
 - **Exam weights** are CFA Institute's 2027 Level I ranges as of December 2026, taken from search results because the page could not be opened from the build machine. Compare them once in Settings with cfainstitute.org. Version 1.6 corrected Derivatives and Alternative Investments to 6–9%; ranges you edited yourself are left alone.
-- **Readiness is a practice estimate,** not a pass prediction. CFA Institute publishes no fixed pass mark.
+- **Readiness is a range, not a pass prediction.** It counts only the first time you meet a question, in a timed mock you answered at least half of; drills, retakes and questions met before are left out. Newer answers weigh more, and subjects not tested yet pull the low end down. It stays blank until there are 60 such answers on subjects worth half the exam. Click the tile on Home to see how it is worked out. CFA Institute does not publish the percentage needed to pass; 70% is a practice target.
 - **The daily reminder** shows while the app is open (minimised is fine). Turn on "Open CFA L1 Mock minimised when I sign in" to keep it working.
 - **Portable notifications:** Windows may not show them for the portable exe, because it has no Start menu shortcut. The installed version shows them.

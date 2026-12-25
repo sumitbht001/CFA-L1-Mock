@@ -40,17 +40,89 @@ test('scores an attempt with chapter and module breakdowns, blanks, changes and 
   assert.equal(r.avgSec, 120);
 });
 
-test('readiness uses timed, finished attempts only and reports the question count', () => {
-  const s = config.withDefaults();
-  const attempts = [
-    { timed: true, finished: 1, items: [{ q: q('1.0.2', 'A'), ans: 'A' }, { q: q('1.0.2', 'B'), ans: 'A' }, { q: q('1.1.1', 'A'), ans: 'A' }, { q: q('1.1.1', 'C'), ans: null }] },
-    { timed: false, finished: 1, items: [{ q: q('1.0.2', 'A'), ans: 'A' }] },
-    { timed: true, finished: 0, items: [{ q: q('1.0.2', 'A'), ans: 'A' }] }
-  ];
-  const r = S.readiness(attempts, s);
-  assert.equal(r.n, 4);
-  assert.equal(r.pct, 50);
-  assert.equal(S.readiness([], s).pct, null);
+// ---- readiness: only first tries in timed mocks, as a range
+const DAY = 86400000, NOW = new Date(2027, 3, 1, 10).getTime(), RS = config.withDefaults();
+const TOPIC_MOD = Object.fromEntries(RS.topics.map(t => [t.code, config.modules(RS.tree).find(m => m.topic === t.code).code]));
+let uniq = 0;
+/** n questions on one topic, the first `right` of them right; ids are new unless given a prefix. */
+const paper = (t, n, right, prefix) => Array.from({ length: n }, (_, i) => ({ qid: prefix ? prefix + i : 'u' + (++uniq), q: q(TOPIC_MOD[t], 'A'), ans: i < right ? 'A' : 'B' }));
+const FULL = { ETH: 22, QM: 21, ECO: 13, FSA: 21, CF: 13, EQ: 23, FI: 23, DER: 13, ALT: 13, PM: 18 };
+const att = (kind, items, daysAgo, more) => Object.assign({ kind, timed: true, finished: NOW - (daysAgo || 0) * DAY, items }, more);
+const fullMock = (share, daysAgo) => att('full', Object.entries(FULL).flatMap(([t, n]) => paper(t, n, Math.round(n * share))), daysAgo);
+const ready = (list, skip) => S.readiness(list, RS, { now: NOW, skip });
+
+test('readiness: nothing to go on gives no range', () => {
+  const r = ready([]);
+  assert.deepEqual([r.state, r.lo, r.hi, r.n, r.covered, r.topics], ['none', null, null, 0, 0, 10]);
+});
+
+test('readiness: one subject alone never becomes a score for the whole exam', () => {
+  const r = ready([att('quant', paper('QM', 22, 20)), att('long', paper('QM', 45, 43))]);
+  assert.equal(r.n, 67); assert.equal(r.covered, 1); assert.equal(r.state, 'none'); assert.equal(r.lo, null);
+  assert.equal(r.byTopic.QM.pct, 94, 'the subject itself still shows its own result');
+});
+
+test('readiness: a full mock gives a range around its result', () => {
+  const r = ready([fullMock(0.6)]);
+  assert.equal(r.n, 180); assert.equal(r.covered, 10);
+  assert.ok(r.lo < r.mid && r.mid < r.hi, JSON.stringify(r)); assert.ok(r.mid > 58 && r.mid < 62, r.mid);
+  assert.ok(r.hi - r.lo >= 8 && r.hi - r.lo <= 16, `${r.lo}-${r.hi}`); assert.equal(r.state, 'not');
+});
+
+test('readiness: the words follow the range against the practice target', () => {
+  assert.equal(ready([fullMock(0.5)]).state, 'not');
+  assert.equal(ready([fullMock(0.7)]).state, 'close');
+  assert.equal(ready([fullMock(0.88)]).state, 'on');
+  const on = ready([fullMock(0.88)]), not = ready([fullMock(0.5)]);
+  assert.ok(on.lo >= config.PRACTICE_TARGET); assert.ok(not.hi < config.PRACTICE_TARGET);
+});
+
+test('readiness: retakes, drills and questions met before change nothing', () => {
+  const first = fullMock(0.5, 5), missed = first.items.filter(it => it.ans !== 'A').map(it => Object.assign({}, it, { ans: 'A' }));
+  const base = ready([first]), r = ready([
+    first, att('retake', missed, 4), att('retake', missed, 3),
+    att('drill', paper('QM', 60, 60), 3), att('drill', paper('ETH', 40, 40), 2, { timed: false }),
+    att('full', first.items.map(it => Object.assign({}, it, { ans: 'A' })), 1)      // the same paper again, now known by heart
+  ]);
+  assert.deepEqual([r.lo, r.hi, r.mid, r.n], [base.lo, base.hi, base.mid, base.n]);
+  assert.deepEqual(r.left, { retakes: missed.length * 2, drills: 100, repeats: 180, unfinished: 0, reported: 0 });
+});
+
+test('readiness: a question first met in a drill does not count when a mock asks it later', () => {
+  const drill = att('drill', paper('QM', 10, 10, 'same'), 3, { timed: false });
+  const r = ready([drill, att('quant', paper('QM', 22, 22, 'same'), 1)]);
+  assert.equal(r.byTopic.QM.n, 12); assert.equal(r.left.repeats, 10);
+  const other = ready([att('quant', paper('QM', 22, 22, 'same'), 3), Object.assign(drill, { finished: NOW })]);
+  assert.equal(other.byTopic.QM.n, 22, 'met in the mock first: that try counts');
+});
+
+test('readiness: a blank counts as wrong, a mock left mostly blank does not count at all', () => {
+  const blank = (items, k) => items.map((it, i) => i < k ? Object.assign({}, it, { ans: null }) : it);
+  const r = ready([att('quant', blank(paper('QM', 22, 22), 4))]);
+  assert.equal(r.byTopic.QM.n, 22); assert.equal(r.byTopic.QM.right, 18);
+  const quit = ready([att('quant', blank(paper('QM', 22, 22), 15))]);
+  assert.equal(quit.n, 0); assert.equal(quit.left.unfinished, 22);
+  assert.equal(ready([att('quant', paper('QM', 22, 22), 0, { finished: 0 })]).n, 0, 'an open mock');
+  assert.equal(ready([att('quant', paper('QM', 22, 22), 0, { timed: false })]).n, 0, 'an untimed mock');
+});
+
+test('readiness: questions reported for a wrong key are left out', () => {
+  const m = fullMock(0.6), skip = new Set(m.items.slice(0, 7).map(it => it.qid)), r = ready([m], skip);
+  assert.equal(r.n, 173); assert.equal(r.left.reported, 7);
+});
+
+test('readiness: recent mocks weigh more, old ones widen the range', () => {
+  const better = ready([fullMock(0.45, 120), fullMock(0.75, 2)]);
+  assert.ok(better.mid > 68, 'four months ago hardly counts: ' + better.mid);
+  const fresh = ready([fullMock(0.7, 0)]), stale = ready([fullMock(0.7, 90)]);
+  assert.equal(fresh.mid, stale.mid); assert.ok(stale.hi - stale.lo > fresh.hi - fresh.lo);
+});
+
+test('readiness: subjects not tested yet pull the low end down and are named as missing', () => {
+  const half = ['ETH', 'QM', 'ECO', 'FSA', 'CF'], r = ready([att('full', half.flatMap(t => paper(t, FULL[t], Math.round(FULL[t] * 0.8))))]);
+  assert.equal(r.covered, 5); assert.equal(r.state, 'early'); assert.ok(r.lo < 60 && r.hi > 78, `${r.lo}-${r.hi}`);
+  assert.equal(ready([att('full', ['ETH', 'QM', 'ECO', 'CF'].flatMap(t => paper(t, 30, 24)))]).state, 'none', 'under half of the exam');
+  assert.equal(ready([att('full', Object.keys(FULL).flatMap(t => paper(t, 7, 7)))]).state, 'none', 'seven a subject is too few');
 });
 
 test('questions per day and streaks use local days', () => {
