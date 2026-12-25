@@ -121,6 +121,10 @@ async function launch() {
   check('exam day: at zero it submits by itself, closes the question and shows the result', !end.dlg && !/exam/.test(end.cls) && !end.full && !end.ses && end.a.autoSubmitted && end.a.kind === 'full' && end.a.items.length === 180 && end.a.items.filter(i => i.ans).length === 3 && /exam-day screen/.test(end.head), end.head.replace(/\s+/g, ' ').slice(0, 140));
   await shot('07-result');
   check('exam day: back in the dark theme afterwards', await S(() => getComputedStyle(document.body).backgroundColor !== 'rgb(255, 255, 255)'));
+  // ---------------------------------------------------------------- smooth scrolling: no live blur on what scrolls
+  const blur = {}; for (const r of ['dashboard', 'mocks', 'bank', 'mistakes', 'settings', 'formulas']) { await win.evaluate(r => App.go(r), r); await win.waitForTimeout(250); blur[r] = await S(() => [...document.querySelectorAll('#view *')].filter(e => getComputedStyle(e).backdropFilter !== 'none').length); }
+  check('scrolling: no live blur on anything that scrolls; the sidebar keeps its glass', Object.values(blur).every(n => n === 0) && await S(() => getComputedStyle(document.querySelector('.top')).backdropFilter.includes('blur')), JSON.stringify(blur));
+
   // ---------------------------------------------------------------- colour themes
   await click('.tabs button[data-route=settings]'); await win.waitForSelector('[name=accent]', { state: 'attached' });
   const look = () => S(() => { const r = document.documentElement, c = v => { const d = document.createElement('i'); d.style.color = v; document.body.append(d); const x = getComputedStyle(d).color; d.remove(); return x; }; return { acc: r.dataset.accent || '', coral: c('var(--coral)'), good: c('var(--good)'), pen: c('var(--pen)'), bad: c('var(--bad)'), form: c('var(--form)') }; });
