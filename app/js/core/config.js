@@ -289,7 +289,7 @@
   /** Topic shares (0..1) from range midpoints, normalised to 100% across the given topics (default: all). */
   function topicShares(topics, onlyActive) {
     const list = topics.filter(t => !onlyActive || t.active);
-    const mids = list.map(t => (Number(t.lo) + Number(t.hi)) / 2);
+    const mids = list.map(t => Math.max(0, (Number(t.lo) + Number(t.hi)) / 2 || 0));
     if (!mids.some(x => x > 0)) mids.fill(1);   // no weights at all: equal parts, as the mock does
     const sum = mids.reduce((a, b) => a + b, 0);
     const out = {}; list.forEach((t, i) => { out[t.code] = mids[i] / sum; });

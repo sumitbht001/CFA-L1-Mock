@@ -61,8 +61,9 @@
   function allocate(total, buckets) {
     const res = new Map(); buckets.forEach(b => res.set(b.key, 0));
     if (total <= 0 || !buckets.length) return res;
+    buckets = buckets.map(b => ({ key: b.key, weight: Math.max(0, Number(b.weight) || 0) }));   // a negative or unreadable weight counts as none
     if (total < buckets.length) { buckets.slice().sort((a, b) => b.weight - a.weight).slice(0, total).forEach(b => res.set(b.key, 1)); return res; }
-    if (!buckets.some(b => b.weight > 0)) buckets = buckets.map(b => ({ key: b.key, weight: 1 }));   // no weights at all: equal parts
+    if (!buckets.some(b => b.weight > 0)) buckets.forEach(b => { b.weight = 1; });   // no weights at all: equal parts
     const W = buckets.reduce((a, b) => a + b.weight, 0);
     const rows = buckets.map(b => { const quota = total * b.weight / W; return { key: b.key, quota, n: Math.max(1, Math.floor(quota)), frac: quota - Math.floor(quota) }; });
     let sum = rows.reduce((a, r) => a + r.n, 0);

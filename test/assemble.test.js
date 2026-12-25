@@ -119,6 +119,15 @@ test('full mock: a session short of questions stays short and takes nothing from
   assert.deepEqual(run(q => !config.EXAM_SESSIONS[0].includes(q.topic)).sessions.map(x => x.length), [0, 90]);
 });
 
+test('full mock: negative or unreadable weights count as none and never hang it', () => {
+  for (const [lo, hi] of [[-90, 0], [-5, -1], ['abc', 9], [undefined, 9], [null, null]]) {
+    const s = allOn(); Object.assign(s.topics.find(t => t.code === 'CF'), { lo, hi });
+    const r = A.assembleFull({ questions: bank(30), stats: [], settings: s, rand: util.rng(3) }), sh = config.mockShares(s.topics);
+    assert.deepEqual(r.sessions.map(x => x.length), [90, 90], lo + ' to ' + hi);
+    assert.ok(Object.values(sh).every(x => x >= 0 && x <= 0.5), JSON.stringify(sh));
+  }
+});
+
 test('full mock: stays 90 and 90 whatever weights someone sets', () => {
   const rand = util.rng(11), qs = bank(90);
   for (let i = 0; i < 40; i++) {
