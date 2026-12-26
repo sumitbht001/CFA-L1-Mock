@@ -1,23 +1,28 @@
-## CFA L1 Mock 1.6.0: a mock for every subject
+## CFA L1 Mock 1.7.0: a mock you can trust
 
-**To upgrade:** run `CFA-L1-Mock-Setup-1.6.0.exe` over the version you have. Your questions, attempts and settings stay where they are. For extra safety, use **Settings → Back up now** first.
+**To upgrade:** run `CFA-L1-Mock-Setup-1.7.0.exe` over the version you have. Your questions, attempts and settings stay where they are. For extra safety, use **Settings → Back up now** first.
 
-### Subject mocks
-- **Mocks** now lists all ten subjects. Pick one, choose **22 questions (33:00)** or **45 (1:07:30)**, and begin. Before, only Quant had its own mock.
-- Every mock runs at the exam's 90 seconds a question and spreads the questions over the modules you have studied.
-- The start screen shows what each module gives, and which modules have no questions yet.
-- Each subject shows the score of your last mock in it. Your earlier Quant mocks and saved setups still work.
+### Full mock: 90 + 90
+- Each session now has 90 questions from its own five subjects, as in the exam. Before, session 1 came out at 92 and two Corporate Finance questions slipped into session 2.
 
-### Organised by subject (new in 1.5.0)
-- **Home:** the module heatmap now lists all ten subjects in exam order, whether or not they have questions yet. Each row shows your accuracy and a small strip of its modules. Open a row to see and drill its modules; the rows you open stay open.
-- **Drill:** pick whole subjects, or open one to pick its chapters or modules. Before, only Quant's chapters were listed.
-- **No questions yet?** That subject has a **Get questions** button that takes you straight to Ask Claude for it.
-- **Progress, results, Bank and Mistake log** are organised by subject too.
+### Readiness you can check
+- **Readiness** is now a range, not one number. It counts only the first time you meet a question, in a timed mock. Retakes, drills and questions you had met before no longer push it up.
+- Click the tile on Home to see the range by subject, what counts, and what was left out.
+- If you correct a wrong key in the Bank, your earlier answers are marked with the new key.
+- It is not your chance of passing: CFA Institute does not publish the percentage needed.
 
-### Fixed
-- **Exam weights:** Derivatives and Alternative Investments are now 6–9% each, CFA Institute's 2027 ranges. This changes the full mock's question mix and your readiness score a little. A range you edited yourself stays as you set it.
-- **Results page:** the bars no longer cover the chapter names.
-- **Bank:** questions are listed in module order (FI-1.2 before FI-1.10).
+### Exam day (new)
+- **Mocks → Exam day:** a full mock on a plain, exam-style screen, with an introduction and pledge, two timed sessions and an optional break. You can flag questions, cross out choices, highlight text and use a question list. Subject mocks can use the same screen.
+
+### Question checks (new)
+- **Bank → Question checks** lists questions whose key or working does not add up, that are incomplete, or that nearly repeat another. Fix them, mark them as checked, or report them. Import shows the same remarks before you save.
+- It finds contradictions. It cannot tell whether the finance is right or whether a question is at exam level.
+
+### Colours (new)
+- **Settings → Colour:** coral or blue, each in light and dark. Coral looks as it did.
+
+### Smoother
+- Scrolling runs at about 140 frames a second on a 144 Hz screen, up from 73 to 114. The formula speed drill uses far less of the processor while it waits.
 
 Still fully offline. Your data stays in `%APPDATA%\CFA L1 Mock`, and automatic backups in `Documents\CFA L1 Mock\backups`.
 
